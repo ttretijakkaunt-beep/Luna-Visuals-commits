@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "luna_visuals",
+  "version": "${version}",
+  "name": "Luna Visuals",
+  "description": "Client-side visual HUD and quality-of-life modules for Luna Visuals Client.",
+  "authors": ["Luna Visuals"],
+  "license": "All-Rights-Reserved",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["com.lunavisuals.client.LunaVisualsClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
