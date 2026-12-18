@@ -14,6 +14,5 @@ contextBridge.exposeInMainWorld('luna', {
     ipcRenderer.on('versions:progress', listener);
     return () => ipcRenderer.removeListener('versions:progress', listener);
   },
-  // Запуск Minecraft в офлайне: ник + версия -> java с offline-UUID
   launchOffline: (versionId, nick) => ipcRenderer.invoke('luna:launch-offline', versionId, nick)
 });
