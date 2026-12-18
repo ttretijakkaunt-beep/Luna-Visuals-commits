@@ -20,7 +20,10 @@ function requestJson(url, { method = 'GET', headers = {}, body } = {}) {
         try { data = raw ? JSON.parse(raw) : {}; }
         catch { return reject(new Error(`Сервер вернул некорректный ответ (HTTP ${response.statusCode}).`)); }
         if (response.statusCode < 200 || response.statusCode >= 300) {
-          const message = data.error_description || data.Message || data.message || `HTTP ${response.statusCode}`;
+          let message = data.error_description || data.Message || data.message || `HTTP ${response.statusCode}`;
+          if (/AADSTS700016/.test(message)) {
+            message = 'Microsoft не находит это приложение для личного аккаунта. В Entra измени тип поддерживаемых аккаунтов на «Личные учётные записи Microsoft» или на «Любая организация и личные учётные записи», сохрани и повтори вход.';
+          }
           const error = new Error(message);
           error.statusCode = response.statusCode;
           error.payload = data;
