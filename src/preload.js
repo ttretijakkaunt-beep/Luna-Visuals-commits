@@ -1,22 +1,6 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('luna', {
-  auth: {
-    state: () => ipcRenderer.invoke('auth:state'),
-    signIn: () => ipcRenderer.invoke('auth:sign-in'),
-    signOut: () => ipcRenderer.invoke('auth:sign-out'),
-    cancel: () => ipcRenderer.send('auth:cancel'),
-    onDeviceCode: callback => {
-      const listener = (_event, payload) => callback(payload);
-      ipcRenderer.on('auth:device-code', listener);
-      return () => ipcRenderer.removeListener('auth:device-code', listener);
-    },
-    onStatus: callback => {
-      const listener = (_event, payload) => callback(payload);
-      ipcRenderer.on('auth:status', listener);
-      return () => ipcRenderer.removeListener('auth:status', listener);
-    }
-  },
   window: {
     minimize: () => ipcRenderer.invoke('window:minimize'),
     toggleMaximize: () => ipcRenderer.invoke('window:toggle-maximize'),
@@ -29,5 +13,7 @@ contextBridge.exposeInMainWorld('luna', {
     const listener = (_event, payload) => callback(payload);
     ipcRenderer.on('versions:progress', listener);
     return () => ipcRenderer.removeListener('versions:progress', listener);
-  }
+  },
+  // Запуск Minecraft в офлайне: ник + версия -> java с offline-UUID
+  launchOffline: (versionId, nick) => ipcRenderer.invoke('luna:launch-offline', versionId, nick)
 });
