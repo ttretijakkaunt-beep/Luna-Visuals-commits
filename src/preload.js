@@ -1,22 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('luna', {
-  auth: {
-    state: () => ipcRenderer.invoke('auth:state'),
-    signIn: () => ipcRenderer.invoke('auth:sign-in'),
-    signOut: () => ipcRenderer.invoke('auth:sign-out'),
-    cancel: () => ipcRenderer.send('auth:cancel'),
-    onDeviceCode: callback => {
-      const listener = (_event, payload) => callback(payload);
-      ipcRenderer.on('auth:device-code', listener);
-      return () => ipcRenderer.removeListener('auth:device-code', listener);
-    },
-    onStatus: callback => {
-      const listener = (_event, payload) => callback(payload);
-      ipcRenderer.on('auth:status', listener);
-      return () => ipcRenderer.removeListener('auth:status', listener);
-    }
-  },
+  openOfficialLauncher: () => ipcRenderer.invoke('official-launcher:open'),
   window: {
     minimize: () => ipcRenderer.invoke('window:minimize'),
     toggleMaximize: () => ipcRenderer.invoke('window:toggle-maximize'),
