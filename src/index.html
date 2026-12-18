@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#090c14"><title>Luna Visuals Client</title><link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="window-frame">
+    <header class="titlebar"><div class="app-brand"><span class="brand-symbol">◐</span><b>LUNA <i>VISUALS</i></b><small>CLIENT</small></div><div class="window-buttons"><button aria-label="Свернуть">−</button><button aria-label="Развернуть">□</button><button class="close" aria-label="Закрыть">×</button></div></header>
+    <aside class="sidebar"><div class="sidebar-top"><div class="brand-seal">L<span>V</span></div><div class="nav-label">WORKSPACE</div><nav>
+      <button class="nav-item active" data-page="home"><span class="nav-icon">⌂</span><span>Главное меню</span><i></i></button>
+      <button class="nav-item" data-page="versions"><span class="nav-icon">◷</span><span>Версии</span><i></i></button>
+      <button class="nav-item" data-page="profile"><span class="nav-icon">◉</span><span>Профиль</span><i></i></button>
+    </nav></div><div class="sidebar-foot"><span class="status-dot"></span><span>CLIENT PREVIEW</span><small>0.1.0</small></div></aside>
+    <main class="content">
+      <section class="page active" id="page-home">
+        <div class="page-top"><span class="crumb">LUNA VISUALS <b>/</b> HOME</span><span class="top-status"><i></i> ЛОКАЛЬНЫЙ РЕЖИМ</span></div>
+        <div class="hero"><div class="hero-art"><div class="orbit orbit-a"></div><div class="orbit orbit-b"></div><div class="luna-planet"></div><span class="tiny-star star-a">✦</span><span class="tiny-star star-b">✧</span><span class="tiny-star star-c">·</span><div class="art-caption">LUNAR<br>PHASE 01</div></div><div class="hero-copy"><div class="overline"><span></span> ТВОЙ КЛИЕНТ. ТВОИ ПРАВИЛА.</div><h1>Добро пожаловать<br><em>в свой мир.</em></h1><p>Пространство для твоей игры —<br>начни с простого.</p><div class="home-profile"><div class="avatar">L</div><div><small>ТВОЙ НИКНЕЙМ</small><b id="home-nick">Игрок</b></div><button class="edit-nick" data-goto="profile">Изменить　↗</button></div></div></div>
+        <div class="home-bottom"><div class="home-version"><div class="version-emblem">◒</div><div><small>ВЫБРАННАЯ ВЕРСИЯ</small><b id="home-version">Не выбрана</b><span id="home-version-type">Открой раздел «Версии»</span></div><button class="edit-nick" data-goto="versions">Выбрать　↗</button></div><button class="launch-button" id="play-button"><span>▶</span> Запуск <i>→</i></button></div>
+        <div class="bottom-note"><span>◐ &nbsp; LUNA VISUALS CLIENT</span><span>ЗАПУСК ИГРЫ ПОКА НЕ ПОДКЛЮЧЁН</span></div>
+      </section>
+      <section class="page" id="page-versions">
+        <div class="page-top"><span class="crumb">LUNA VISUALS <b>/</b> VERSIONS</span><span class="top-status"><i></i> ИСТОЧНИК: MOJANG</span></div>
+        <div class="section-heading"><div class="overline"><span></span> ИГРОВЫЕ ФАЙЛЫ</div><h1>Версии</h1><p>Выбери официальный релиз Minecraft. Клиентский файл загрузится<br>непосредственно с серверов Mojang.</p></div>
+        <div class="version-panel"><div class="panel-head"><div><small>ДОСТУПНЫЕ РЕЛИЗЫ</small><b id="release-count">Загрузка списка...</b></div><button class="refresh-button" id="refresh-versions">↻　Обновить</button></div><div class="version-controls"><label class="select-wrap"><span>ВЕРСИЯ</span><select id="version-select" disabled><option>Загружаем версии...</option></select><b>⌄</b></label><div class="latest-pill"><i></i><span>ПОСЛЕДНИЙ РЕЛИЗ</span><b id="latest-version">—</b></div></div><div class="download-row"><div class="download-copy"><div class="download-symbol">↓</div><div><b>Файл клиента Minecraft</b><small>Официальный .jar · загрузка без авторизации</small></div></div><button class="download-button" id="download-button" disabled><span>↓</span> Скачать версию</button></div><div class="progress-wrap" id="progress-wrap"><div class="progress-caption"><span id="download-status">Подготовка...</span><b id="download-percent">0%</b></div><div class="progress-track"><i id="progress-bar"></i></div></div><div class="versions-foot"><span>ФАЙЛ СОХРАНЯЕТСЯ В ПАПКУ ДАННЫХ ПРИЛОЖЕНИЯ</span><span>НЕ ЗАПУСКАЕТ ИГРУ</span></div></div>
+        <div class="notice"><span>i</span><p>Это ранняя версия лаунчера: загружается только официальный клиентский JAR выбранной версии. Сборка полного игрового окружения и вход в Minecraft пока не реализованы.</p></div>
+      </section>
+      <section class="page" id="page-profile">
+        <div class="page-top"><span class="crumb">LUNA VISUALS <b>/</b> PROFILE</span><span class="top-status"><i></i> СОХРАНЕНО НА ЭТОМ ПК</span></div>
+        <div class="section-heading"><div class="overline"><span></span> ЛИЧНЫЕ ДАННЫЕ</div><h1>Профиль</h1><p>Настрой имя, которое будет отображаться в лаунчере.</p></div>
+        <div class="profile-panel"><div class="profile-banner"><div class="profile-avatar" id="profile-avatar">L</div><div><small>ЛОКАЛЬНЫЙ ПРОФИЛЬ</small><b id="profile-preview">Игрок</b><span>Без входа в аккаунт Minecraft</span></div><span class="local-badge"><i></i> LOCAL</span></div><form id="profile-form"><label for="nickname">НИКНЕЙМ</label><div class="input-row"><input id="nickname" maxlength="16" autocomplete="off" placeholder="Например, LunaPlayer"><span id="char-count">0 / 16</span></div><p class="input-help">От 3 до 16 символов. Буквы, цифры и знак подчёркивания.</p><button class="save-button" type="submit">Сохранить никнейм <span>→</span></button><div class="saved-message" id="saved-message">Профиль обновлён</div></form></div>
+        <div class="notice"><span>i</span><p>Никнейм сохраняется только локально для отображения в лаунчере. Он не выполняет вход в аккаунт и не передаётся в Minecraft.</p></div>
+      </section>
+    </main>
+  </div>
+  <script src="renderer.js"></script>
+</body>
+</html>

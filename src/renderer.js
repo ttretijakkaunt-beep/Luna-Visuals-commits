@@ -1,0 +1,134 @@
+const desktopApi = window.luna || {
+  getVersions: async () => ({ latest: '1.21.11', versions: ['1.21.11', '1.21.10', '1.21.8', '1.21.4'].map(id => ({ id, type: 'release' })) }),
+  downloadVersion: async () => { throw new Error('Загрузка доступна в настольном приложении, запущенном через npm start.'); },
+  onDownloadProgress: () => () => {}
+};
+const pages = [...document.querySelectorAll('.page')];
+const navItems = [...document.querySelectorAll('.nav-item')];
+let manifestVersions = [];
+let latestVersion = '';
+
+function setPage(name) {
+  pages.forEach(page => page.classList.toggle('active', page.id === `page-${name}`));
+  navItems.forEach(item => item.classList.toggle('active', item.dataset.page === name));
+  if (name === 'versions' && !manifestVersions.length) loadVersions();
+}
+navItems.forEach(item => item.addEventListener('click', () => setPage(item.dataset.page)));
+document.querySelectorAll('[data-goto]').forEach(button => button.addEventListener('click', () => setPage(button.dataset.goto)));
+
+function getNick() { return localStorage.getItem('luna-nickname') || 'Игрок'; }
+function updateNickUI(nick) {
+  document.getElementById('home-nick').textContent = nick;
+  document.getElementById('profile-preview').textContent = nick;
+  document.getElementById('profile-avatar').textContent = (nick[0] || 'L').toUpperCase();
+}
+updateNickUI(getNick());
+const nicknameInput = document.getElementById('nickname');
+nicknameInput.value = localStorage.getItem('luna-nickname') || '';
+const charCount = document.getElementById('char-count');
+function updateCharCount() { charCount.textContent = `${nicknameInput.value.length} / 16`; }
+nicknameInput.addEventListener('input', updateCharCount);
+updateCharCount();
+document.getElementById('profile-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const nick = nicknameInput.value.trim();
+  if (!/^[A-Za-z0-9_]{3,16}$/.test(nick)) {
+    nicknameInput.setCustomValidity('Введите 3–16 символов: латинские буквы, цифры или _.');
+    nicknameInput.reportValidity();
+    nicknameInput.addEventListener('input', () => nicknameInput.setCustomValidity(''), { once: true });
+    return;
+  }
+  localStorage.setItem('luna-nickname', nick);
+  updateNickUI(nick);
+  const message = document.getElementById('saved-message');
+  message.classList.add('show');
+  setTimeout(() => message.classList.remove('show'), 1800);
+});
+
+document.getElementById('play-button').addEventListener('click', () => {
+  const button = document.getElementById('play-button');
+  button.innerHTML = '<span>ℹ</span> Запуск игры пока не подключён';
+  setTimeout(() => { button.innerHTML = '<span>▶</span> Запуск <i>→</i>'; }, 2100);
+});
+
+const versionSelect = document.getElementById('version-select');
+const downloadButton = document.getElementById('download-button');
+const progressWrap = document.getElementById('progress-wrap');
+const progressBar = document.getElementById('progress-bar');
+const progressStatus = document.getElementById('download-status');
+const progressPercent = document.getElementById('download-percent');
+const releaseCount = document.getElementById('release-count');
+const latestLabel = document.getElementById('latest-version');
+const selectedVersion = () => versionSelect.value || localStorage.getItem('luna-version') || latestVersion;
+
+function selectVersionInUI(id) {
+  if (![...versionSelect.options].some(option => option.value === id)) return;
+  versionSelect.value = id;
+  localStorage.setItem('luna-version', id);
+  document.getElementById('home-version').textContent = id;
+  const saved = localStorage.getItem(`luna-downloaded-${id}`) === 'true';
+  document.getElementById('home-version-type').textContent = saved ? 'Официальный клиент загружен' : 'Официальный релиз · Fabric пока не подключён';
+}
+
+async function loadVersions() {
+  const refresh = document.getElementById('refresh-versions');
+  refresh.disabled = true;
+  releaseCount.textContent = 'Подключаемся к Mojang...';
+  versionSelect.disabled = true;
+  downloadButton.disabled = true;
+  try {
+    const result = await desktopApi.getVersions();
+    manifestVersions = result.versions;
+    latestVersion = result.latest;
+    latestLabel.textContent = latestVersion;
+    releaseCount.textContent = `${manifestVersions.length} последних релизов`;
+    versionSelect.replaceChildren(...manifestVersions.map(item => {
+      const option = document.createElement('option');
+      option.value = item.id;
+      option.textContent = item.id;
+      return option;
+    }));
+    const preferred = localStorage.getItem('luna-version');
+    const chosen = manifestVersions.some(item => item.id === preferred) ? preferred : latestVersion;
+    selectVersionInUI(chosen);
+    versionSelect.disabled = false;
+    downloadButton.disabled = false;
+    progressWrap.classList.remove('visible');
+  } catch (error) {
+    releaseCount.textContent = 'Не удалось загрузить список';
+    versionSelect.replaceChildren(new Option('Проверь подключение к интернету', ''));
+    setProgress('Ошибка: ' + (error.message || 'нет соединения'), 0, true);
+  } finally {
+    refresh.disabled = false;
+  }
+}
+versionSelect.addEventListener('change', () => selectVersionInUI(versionSelect.value));
+document.getElementById('refresh-versions').addEventListener('click', loadVersions);
+
+function setProgress(text, percent, show = true) {
+  progressWrap.classList.toggle('visible', show);
+  progressStatus.textContent = text;
+  progressPercent.textContent = percent == null ? '…' : `${percent}%`;
+  progressBar.style.width = percent == null ? '40%' : `${percent}%`;
+}
+desktopApi.onDownloadProgress(({ versionId, percent }) => {
+  if (versionId === selectedVersion()) setProgress(percent == null ? 'Загрузка клиентского файла...' : 'Загрузка клиентского файла...', percent);
+});
+downloadButton.addEventListener('click', async () => {
+  const id = selectedVersion();
+  if (!id) return;
+  downloadButton.disabled = true;
+  downloadButton.textContent = 'Загрузка...';
+  setProgress(`Загрузка Minecraft ${id}...`, 0);
+  try {
+    const result = await desktopApi.downloadVersion(id);
+    localStorage.setItem(`luna-downloaded-${id}`, 'true');
+    selectVersionInUI(id);
+    setProgress(result.alreadyDownloaded ? `Minecraft ${id} уже загружен` : `Minecraft ${id} загружен`, 100);
+  } catch (error) {
+    setProgress('Ошибка загрузки: ' + (error.message || 'неизвестная ошибка'), 0);
+  } finally {
+    downloadButton.disabled = false;
+    downloadButton.innerHTML = '<span>↓</span> Скачать версию';
+  }
+});

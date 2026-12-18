@@ -1,0 +1,23 @@
+{
+  "name": "luna-visuals-client",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Luna Visuals Client launcher prototype",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^37.2.6",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.lunavisuals.client",
+    "productName": "Luna Visuals Client",
+    "directories": { "output": "release" },
+    "files": ["src/**/*", "package.json"],
+    "win": { "target": "nsis", "artifactName": "Luna-Visuals-Client-Setup-${version}.${ext}" },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true }
+  }
+}
