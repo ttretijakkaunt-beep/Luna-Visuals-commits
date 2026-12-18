@@ -1,14 +1,15 @@
-const { app, BrowserWindow, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, ipcMain } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const https = require('node:https');
-const { signIn: signInMicrosoft, cancel: cancelMicrosoftSignIn } = require('./minecraft-auth');
+const crypto = require('node:crypto');
+
 const { launchMinecraft } = require('./game-launcher');
 
 const MANIFEST_URL = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json';
 let mainWindow;
-let authenticatedAccount = null;
-let signInInProgress = false;
+
+
 
 ipcMain.handle('window:minimize', event => BrowserWindow.fromWebContents(event.sender)?.minimize());
 ipcMain.handle('window:toggle-maximize', event => {
@@ -20,27 +21,22 @@ ipcMain.handle('window:toggle-maximize', event => {
 ipcMain.handle('window:close', event => BrowserWindow.fromWebContents(event.sender)?.close());
 ipcMain.handle('window:is-maximized', event => BrowserWindow.fromWebContents(event.sender)?.isMaximized() ?? false);
 
-ipcMain.handle('auth:state', () => authenticatedAccount ? { signedIn: true, profile: authenticatedAccount.profile } : { signedIn: false });
-ipcMain.handle('auth:sign-in', async event => {
-  if (signInInProgress) throw new Error('Вход уже выполняется.');
-  signInInProgress = true;
+ipcMain.handle('game:launch', async (event, versionId, nick) => {
   try {
-    const account = await signInMicrosoft(event.sender, shell);
-    authenticatedAccount = account;
-    return { signedIn: true, profile: account.profile };
-  } finally {
-    signInInProgress = false;
-  }
+    const account = offlineAccount(nick || 'Игрок');
+    return await launchMinecraft({ app, sender: event.sender, versionId, account });
+  } catch (e) { return { ok: false, error: e.message || 'Не удалось запустить Minecraft' }; }
 });
-ipcMain.on('auth:cancel', () => cancelMicrosoftSignIn());
-ipcMain.handle('auth:sign-out', () => {
-  authenticatedAccount = null;
-  return { signedIn: false };
-});
-ipcMain.handle('game:launch', async (event, versionId) => {
-  if (!authenticatedAccount) throw new Error('Сначала войди в Microsoft и подтверди лицензию Minecraft Java.');
-  return launchMinecraft({ app, sender: event.sender, versionId, account: authenticatedAccount });
-});
+
+function offlineAccount(nick) {
+  const name = (nick || 'Игрок').trim() || 'Игрок';
+  const h = crypto.createHash('md5').update('OfflinePlayer:' + name, 'utf8').digest();
+  h[6] = (h[6] & 0x0f) | 0x30;
+  h[8] = (h[8] & 0x3f) | 0x80;
+  const x = h.toString('hex');
+  const uuid = x.slice(0,8)+'-'+x.slice(8,12)+'-'+x.slice(12,16)+'-'+x.slice(16,20)+'-'+x.slice(20);
+  return { profile: { id: x, name }, accessToken: '0', access_token: '0', token: '0', userType: 'legacy', user_type: 'legacy', xuid: '', uuid, name, id: x, session: 'token:0:' + x };
+}
 
 function createWindow() {
   mainWindow = new BrowserWindow({

@@ -36,89 +36,14 @@ function setPage(name) {
 navItems.forEach(item => item.addEventListener('click', () => setPage(item.dataset.page)));
 document.querySelectorAll('[data-goto]').forEach(button => button.addEventListener('click', () => setPage(button.dataset.goto)));
 
-const authApi = window.luna?.auth;
-const authOverlay = document.getElementById('auth-overlay');
-const authDescription = document.getElementById('auth-description');
-const authCodeBox = document.getElementById('auth-code-box');
-const authError = document.getElementById('auth-error');
-const authCancel = document.getElementById('auth-cancel');
-const authSignInButton = document.getElementById('account-sign-in');
-const authSignOutButton = document.getElementById('account-sign-out');
-let authCancelledByUser = false;
-function renderAccount(state) {
-  const status = document.getElementById('account-status');
-  const detail = document.getElementById('account-detail');
-  const topStatus = document.getElementById('auth-top-status');
-  if (state?.signedIn && state.profile) {
-    status.textContent = `Выполнен вход: ${state.profile.name}`;
-    detail.textContent = 'Лицензия Minecraft Java подтверждена.';
-    authSignInButton.hidden = true;
-    authSignOutButton.hidden = false;
-    topStatus.innerHTML = '<i></i> ЛИЦЕНЗИЯ ПОДТВЕРЖДЕНА';
-  } else {
-    status.textContent = 'Не выполнен вход';
-    detail.textContent = 'Войдите через Microsoft, чтобы подтвердить лицензию.';
-    authSignInButton.hidden = false;
-    authSignOutButton.hidden = true;
-    topStatus.innerHTML = '<i></i> НЕ ВОЙДЁН';
-  }
-}
-function closeAuthDialog(cancel = true) {
-  authOverlay.hidden = true;
-  if (cancel) authApi?.cancel();
-}
-if (authApi) {
-  authApi.onDeviceCode(payload => {
-    document.getElementById('auth-user-code').textContent = payload.userCode;
-    authCodeBox.hidden = false;
-    authDescription.textContent = 'В браузере откроется официальный сайт Microsoft. Введи там показанный код и подтверди вход.';
-  });
-  authApi.onStatus(payload => { authDescription.textContent = payload.message; });
-  authApi.state().then(renderAccount).catch(() => renderAccount({ signedIn: false }));
-  authSignInButton.addEventListener('click', async () => {
-    authCancelledByUser = false;
-    authOverlay.hidden = false;
-    authCodeBox.hidden = true;
-    authError.hidden = true;
-    authDescription.textContent = 'Подключаемся к Microsoft…';
-    authCancel.disabled = false;
-    authCancel.textContent = 'Отмена';
-    try {
-      const result = await authApi.signIn();
-      if (authCancelledByUser) return;
-      renderAccount(result);
-      authDescription.textContent = `Вход выполнен: ${result.profile.name}. Лицензия проверена.`;
-      authCodeBox.hidden = true;
-      authCancel.textContent = 'Готово';
-      authCancel.disabled = false;
-    } catch (error) {
-      if (authCancelledByUser) return;
-      authError.textContent = error.message || 'Не удалось выполнить вход.';
-      authError.hidden = false;
-      authDescription.textContent = 'Вход не завершён.';
-      authCancel.textContent = 'Закрыть';
-    }
-  });
-  authSignOutButton.addEventListener('click', async () => {
-    await authApi.signOut();
-    renderAccount({ signedIn: false });
-  });
-  authCancel.addEventListener('click', () => {
-    if (!authCancel.disabled && authCancel.textContent === 'Готово') { authOverlay.hidden = true; return; }
-    authCancelledByUser = true;
-    closeAuthDialog(true);
-  });
-  document.getElementById('auth-close').addEventListener('click', () => {
-    authCancelledByUser = true;
-    closeAuthDialog(true);
-  });
-  document.getElementById('auth-copy-code').addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText(document.getElementById('auth-user-code').textContent);
-      document.getElementById('auth-copy-code').textContent = 'Скопировано';
-    } catch { authError.textContent = 'Не удалось скопировать код — выдели его вручную.'; authError.hidden = false; }
-  });
-  authOverlay.addEventListener('click', event => { if (event.target === authOverlay) { authCancelledByUser = true; closeAuthDialog(true); } });
+const offlineMode = !window.luna?.auth;
+if (offlineMode) {
+  const ov = document.getElementById('auth-overlay'); if (ov) ov.hidden = true;
+  const btnIn = document.getElementById('account-sign-in'); if (btnIn) btnIn.hidden = true;
+  const btnOut = document.getElementById('account-sign-out'); if (btnOut) btnOut.hidden = true;
+  const st = document.getElementById('account-status'); if (st) st.textContent = 'Офлайн-режим';
+  const dt = document.getElementById('account-detail'); if (dt) dt.textContent = 'Вход не требуется, игра запускается по локальному нику.';
+  const top = document.getElementById('auth-top-status'); if (top) top.innerHTML = '<i></i> ОФЛАЙН';
 }
 
 function getNick() { return localStorage.getItem('luna-nickname') || 'Игрок'; }
@@ -175,19 +100,14 @@ window.luna?.onGameProgress(payload => {
   if (payload.stage === 'started' || payload.stage === 'error') restorePlayButton();
 });
 playButton.addEventListener('click', async () => {
-  const state = await authApi?.state().catch(() => ({ signedIn: false }));
-  if (!state?.signedIn) {
-    setPage('profile');
-    authSignInButton.focus();
-    return;
-  }
   playButton.disabled = true;
   playButton.textContent = 'Подготавливаем Minecraft…';
   document.getElementById('home-download-status').textContent = 'Проверка клиента, библиотек и ресурсов…';
   try {
-    const result = await window.luna.launchMinecraft(selectedVersion());
-    if (!result?.ok) throw new Error('Не удалось запустить игру.');
-    document.getElementById('home-download-status').textContent = `Minecraft ${result.version} запускается`;
+    const nick = localStorage.getItem('luna-nickname') || 'Игрок';
+    const result = await window.luna.launchMinecraft(selectedVersion(), nick);
+    if (!result?.ok) throw new Error(result?.error || 'Не удалось запустить игру.');
+    document.getElementById('home-download-status').textContent = 'Minecraft ' + (result.version || selectedVersion()) + ' запускается';
     restorePlayButton();
   } catch (error) {
     document.getElementById('home-download-status').textContent = error.message || 'Ошибка запуска Minecraft';
