@@ -68,3 +68,8 @@ button.home-card:hover{border-color:#93a9ff8c;box-shadow:0 8px 26px #516ddc2b}
 .profile-banner{gap:15px;padding-bottom:22px}.profile-avatar{width:52px;height:52px;font-size:20px}.profile-banner small{font-size:9px}.profile-banner b{font-size:14px}.profile-banner span:not(.local-badge){font-size:10px}.local-badge{font-size:9px;padding:7px 9px}#profile-form>label{font-size:9px}.input-row input{height:46px;font-size:13px}.input-row>span{font-size:9px}.input-help{font-size:10px}.save-button{height:41px;font-size:11px}.saved-message{font-size:10px}
 @media(max-width:1000px){#page-home .hero{padding:25px}.home-cards{grid-template-columns:1fr 1fr}.identity-card{display:none}#page-home .hero-art{right:-1%;opacity:.72}}
 @media(max-width:560px){#page-home .hero{min-height:350px;padding:17px;border-radius:13px}#page-home .hero-copy{max-width:100%}#page-home .hero h1{font-size:43px;letter-spacing:-2.4px}#page-home .hero-copy>p{font-size:12px}#page-home .hero-art{right:-35%;opacity:.35}.nick-save{font-size:8px;padding:7px}.home-cards{grid-template-columns:1fr}.identity-card{display:none}.home-card{min-height:72px}.status-card{display:none}#page-home .home-bottom{padding:13px;gap:9px}.home-version span{display:none}#page-home .launch-button{height:47px;width:100%;font-size:12px}.section-heading h1{font-size:39px}.section-heading>p{font-size:12px}.version-panel,.profile-panel{padding:17px}}
+/* Give each dashboard section breathing room; avoid visually merging adjacent panels. */
+#page-home .home-cards{margin-top:16px;margin-bottom:19px;gap:16px}
+#page-home .home-card{border-radius:12px}
+#page-home .home-bottom{margin-top:0;padding-top:18px;padding-bottom:18px}
+#page-home .hero{margin-bottom:0}
