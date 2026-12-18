@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('luna', {
+  checkOfficialLauncher: () => ipcRenderer.invoke('official-launcher:check'),
   openOfficialLauncher: () => ipcRenderer.invoke('official-launcher:open'),
   window: {
     minimize: () => ipcRenderer.invoke('window:minimize'),

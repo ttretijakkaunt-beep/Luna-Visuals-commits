@@ -39,11 +39,14 @@ document.querySelectorAll('[data-goto]').forEach(button => button.addEventListen
 async function openOfficialLauncher(button) {
   const original = button.innerHTML;
   button.disabled = true;
-  button.textContent = 'Ищем официальный лаунчер…';
+  button.textContent = 'Проверяем официальный лаунчер…';
   try {
-    if (!window.luna?.openOfficialLauncher) throw new Error('Открой приложение Electron, чтобы передать запуск официальному лаунчеру.');
+    if (!window.luna?.checkOfficialLauncher || !window.luna?.openOfficialLauncher) throw new Error('Открой приложение Electron, чтобы проверить и открыть официальный лаунчер.');
+    const check = await window.luna.checkOfficialLauncher();
+    if (!check.installed) throw new Error('Официальный Minecraft Launcher не найден. Установи его с minecraft.net и повтори проверку.');
+    button.textContent = 'Лаунчер найден — открываем…';
     await window.luna.openOfficialLauncher();
-    button.textContent = 'Официальный лаунчер открыт';
+    button.textContent = 'Лаунчер найден и открыт';
   } catch (error) {
     button.textContent = error.message || 'Не удалось открыть официальный лаунчер';
   }

@@ -19,6 +19,28 @@ ipcMain.handle('window:toggle-maximize', event => {
 ipcMain.handle('window:close', event => BrowserWindow.fromWebContents(event.sender)?.close());
 ipcMain.handle('window:is-maximized', event => BrowserWindow.fromWebContents(event.sender)?.isMaximized() ?? false);
 
+async function officialLauncherInstalled() {
+  const candidates = [];
+  if (process.platform === 'win32') {
+    candidates.push(
+      path.join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'Minecraft Launcher', 'MinecraftLauncher.exe'),
+      path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Minecraft Launcher', 'MinecraftLauncher.exe')
+    );
+    if (candidates.some(candidate => fs.existsSync(candidate))) return true;
+    try {
+      const { stdout } = await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', "Get-StartApps | Where-Object { $_.Name -like '*Minecraft Launcher*' } | Select-Object -First 1 -ExpandProperty AppID"], { windowsHide: true, timeout: 10000 });
+      return Boolean(stdout.trim());
+    } catch { return false; }
+  }
+  if (process.platform === 'darwin') return ['/Applications/Minecraft.app', path.join(app.getPath('home'), 'Applications', 'Minecraft.app')].some(candidate => fs.existsSync(candidate));
+  if (process.platform === 'linux') {
+    try { await execFileAsync('which', ['minecraft-launcher'], { timeout: 5000 }); return true; }
+    catch { return false; }
+  }
+  return false;
+}
+
+ipcMain.handle('official-launcher:check', async () => ({ installed: await officialLauncherInstalled() }));
 ipcMain.handle('official-launcher:open', async () => {
   const candidates = [];
   if (process.platform === 'win32') {
