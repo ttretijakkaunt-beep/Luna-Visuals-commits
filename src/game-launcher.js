@@ -1,0 +1,276 @@
+const https = require('node:https');
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawn, execFile } = require('node:child_process');
+const { promisify } = require('node:util');
+const execFileAsync = promisify(execFile);
+
+const MANIFEST_URL = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json';
+const safeJoin = (root, relative) => {
+  const target = path.resolve(root, ...relative.split('/'));
+  if (target !== root && !target.startsWith(root + path.sep)) throw new Error('Некорректный путь из метаданных Minecraft.');
+  return target;
+};
+function getJson(url) {
+  return new Promise((resolve, reject) => {
+    https.get(url, { headers: { 'User-Agent': 'LunaVisualsClient/0.1' } }, response => {
+      if (response.statusCode >= 300 && response.statusCode < 400 && response.headers.location) {
+        response.resume(); return resolve(getJson(response.headers.location));
+      }
+      if (response.statusCode !== 200) { response.resume(); return reject(new Error(`Mojang вернул HTTP ${response.statusCode}.`)); }
+      let raw = ''; response.setEncoding('utf8'); response.on('data', chunk => raw += chunk);
+      response.on('end', () => { try { resolve(JSON.parse(raw)); } catch { reject(new Error('Не удалось прочитать метаданные Minecraft.')); } });
+    }).on('error', reject);
+  });
+}
+function sha1(file) {
+  const crypto = require('node:crypto');
+  return new Promise((resolve, reject) => {
+    const hash = crypto.createHash('sha1');
+    const stream = fs.createReadStream(file);
+    stream.on('data', data => hash.update(data)); stream.on('error', reject); stream.on('end', () => resolve(hash.digest('hex')));
+  });
+}
+async function download(url, target, expectedSha1) {
+  await fs.promises.mkdir(path.dirname(target), { recursive: true });
+  if (fs.existsSync(target) && (!expectedSha1 || await sha1(target) === expectedSha1)) return;
+  await fs.promises.rm(target, { force: true });
+  await new Promise((resolve, reject) => {
+    const request = https.get(url, { headers: { 'User-Agent': 'LunaVisualsClient/0.1' } }, response => {
+      if (response.statusCode >= 300 && response.statusCode < 400 && response.headers.location) {
+        response.resume(); download(response.headers.location, target, expectedSha1).then(resolve, reject); return;
+      }
+      if (response.statusCode !== 200) { response.resume(); reject(new Error(`Загрузка файла не удалась (HTTP ${response.statusCode}).`)); return; }
+      const output = fs.createWriteStream(target);
+      response.pipe(output); output.on('finish', () => output.close(resolve));
+      output.on('error', error => { fs.rm(target, { force: true }, () => reject(error)); });
+    });
+    request.on('error', reject);
+  });
+  if (expectedSha1 && await sha1(target) !== expectedSha1) {
+    await fs.promises.rm(target, { force: true });
+    throw new Error('Контрольная сумма скачанного файла не совпала с метаданными Mojang.');
+  }
+}
+async function pool(items, limit, task) {
+  let next = 0; let failure;
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (next < items.length && !failure) {
+      const index = next++;
+      try { await task(items[index], index); } catch (error) { failure = error; }
+    }
+  }));
+  if (failure) throw failure;
+}
+function osName() { return process.platform === 'win32' ? 'windows' : process.platform === 'darwin' ? 'osx' : 'linux'; }
+function osArch() { return process.arch === 'x64' ? '64' : process.arch === 'arm64' ? 'arm64' : '32'; }
+const LAUNCH_FEATURES = { is_demo_user: false, has_custom_resolution: true, has_quick_plays_support: true };
+function libraryAllowed(lib) {
+  if (!lib.rules) return true;
+  let allowed = false;
+  for (const rule of lib.rules) {
+    const osRule = rule.os;
+    const osMatches = !osRule || ((!osRule.name || osRule.name === osName()) && (!osRule.arch || osRule.arch === (process.arch === 'x64' ? 'x86_64' : process.arch)));
+    const featureMatches = !rule.features || Object.entries(rule.features).every(([key, value]) => LAUNCH_FEATURES[key] === value);
+    const matches = osMatches && featureMatches;
+    if (matches) allowed = rule.action === 'allow';
+  }
+  return allowed;
+}
+function substitute(value, vars) {
+  return String(value).replace(/\$\{([^}]+)\}/g, (_, key) => vars[key] ?? '');
+}
+function selectArgs(entries, vars) {
+  const result = [];
+  for (const entry of entries || []) {
+    if (typeof entry === 'string') { result.push(substitute(entry, vars)); continue; }
+    let allowed = !entry.rules;
+    for (const rule of entry.rules || []) {
+      const r = rule.os;
+      const osMatches = !r || ((!r.name || r.name === osName()) && (!r.arch || r.arch === (process.arch === 'x64' ? 'x86_64' : process.arch)));
+      const featureMatches = !rule.features || Object.entries(rule.features).every(([key, value]) => LAUNCH_FEATURES[key] === value);
+      if (osMatches && featureMatches) allowed = rule.action === 'allow';
+    }
+    if (allowed) for (const value of (Array.isArray(entry.value) ? entry.value : [entry.value])) result.push(substitute(value, vars));
+  }
+  return result;
+}
+async function findJava(gameDir, majorVersion) {
+  const names = process.platform === 'win32' ? ['javaw.exe', 'java.exe'] : ['java'];
+  const candidates = [];
+  if (process.platform === 'win32') {
+    candidates.push('java.exe');
+    for (const name of names) {
+      candidates.push(path.join(gameDir, 'runtime', name));
+      candidates.push(path.join(process.env.APPDATA || '', '.minecraft', 'runtime', name));
+    }
+    const runtimeRoot = path.join(process.env.APPDATA || '', '.minecraft', 'runtime');
+    const walk = (dir, depth) => {
+      if (depth < 0 || !fs.existsSync(dir)) return;
+      let entries = []; try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+      for (const entry of entries) {
+        const full = path.join(dir, entry.name);
+        if (entry.isFile() && names.includes(entry.name)) candidates.push(full);
+        else if (entry.isDirectory()) walk(full, depth - 1);
+      }
+    };
+    walk(runtimeRoot, 6);
+  } else {
+    candidates.push(...names);
+    candidates.push(path.join(gameDir, 'runtime', 'bin', 'java'));
+  }
+  for (const candidate of candidates) {
+    try {
+      const probe = process.platform === 'win32' && path.basename(candidate).toLowerCase() === 'javaw.exe'
+        ? path.join(path.dirname(candidate), 'java.exe')
+        : candidate;
+      const { stdout, stderr } = await execFileAsync(probe, ['-version'], { timeout: 8000, windowsHide: true });
+      const match = (stdout + stderr).match(/version "(?:1\.)?(\d+)/);
+      if (match && Number(match[1]) >= majorVersion) return candidate;
+    } catch {}
+  }
+  throw new Error(`Не найдена Java ${majorVersion} или новее. Установи Java ${majorVersion} и повтори запуск.`);
+}
+function emit(sender, payload) { if (sender && !sender.isDestroyed()) sender.send('game:progress', payload); }
+
+async function launchMinecraft({ app, sender, versionId, account }) {
+  if (!account?.profile?.id || !account?.auth?.minecraftAccessToken) throw new Error('Сначала войди в Microsoft и подтверди лицензию Minecraft Java.');
+  const manifest = await getJson(MANIFEST_URL);
+  const record = manifest.versions.find(v => v.id === versionId && v.type === 'release');
+  if (!record) throw new Error('Выбрана неизвестная официальная версия Minecraft.');
+  emit(sender, { stage: 'metadata', message: 'Получаем метаданные версии…' });
+  const meta = await getJson(record.url);
+  const gameDir = path.join(app.getPath('userData'), 'Luna Visuals Client', '.minecraft');
+  const versionDir = path.join(gameDir, 'versions', versionId);
+  const jarPath = path.join(versionDir, `${versionId}.jar`);
+  await fs.promises.mkdir(versionDir, { recursive: true });
+
+  emit(sender, { stage: 'client', message: 'Проверяем клиент Minecraft…' });
+  await download(meta.downloads.client.url, jarPath, meta.downloads.client.sha1);
+
+  const librariesRoot = path.join(gameDir, 'libraries');
+  const nativesDir = path.join(gameDir, 'versions', `${versionId}-natives`);
+  await fs.promises.mkdir(nativesDir, { recursive: true });
+  const nativeJars = [];
+  const libraries = (meta.libraries || []).filter(libraryAllowed);
+  const libraryClasspath = new Array(libraries.length);
+  emit(sender, { stage: 'libraries', message: `Загружаем библиотеки (0/${libraries.length})…`, total: libraries.length, done: 0 });
+  let libraryDone = 0;
+  await pool(libraries, 8, async (library, libraryIndex) => {
+    const artifact = library.downloads?.artifact;
+    const libraryFiles = [];
+    if (artifact?.url && artifact.path) {
+      const file = safeJoin(librariesRoot, artifact.path);
+      await download(artifact.url, file, artifact.sha1);
+      libraryFiles.push(file);
+    }
+    const classifierName = library.natives?.[osName()];
+    if (classifierName && library.downloads?.classifiers) {
+      const classifier = classifierName.replace('${arch}', osArch());
+      const native = library.downloads.classifiers[classifier];
+      if (native?.url && native.path) {
+        const file = safeJoin(librariesRoot, native.path);
+        await download(native.url, file, native.sha1);
+        nativeJars.push(file);
+      }
+    }
+    libraryClasspath[libraryIndex] = libraryFiles;
+    libraryDone++;
+    emit(sender, { stage: 'libraries', message: `Загружаем библиотеки (${libraryDone}/${libraries.length})…`, total: libraries.length, done: libraryDone });
+  });
+  const classpath = [...libraryClasspath.flat(), jarPath];
+
+  emit(sender, { stage: 'assets', message: 'Проверяем игровые ресурсы…' });
+  const assetIndex = meta.assetIndex;
+  const assetIndexPath = path.join(gameDir, 'assets', 'indexes', `${assetIndex.id}.json`);
+  await download(assetIndex.url, assetIndexPath, assetIndex.sha1);
+  const index = JSON.parse(await fs.promises.readFile(assetIndexPath, 'utf8'));
+  const objects = Object.values(index.objects || {});
+  let assetDone = 0;
+  emit(sender, { stage: 'assets', message: `Загружаем ресурсы (0/${objects.length})…`, total: objects.length, done: 0 });
+  const assetObjectsRoot = path.join(gameDir, 'assets', 'objects');
+  await pool(objects, 12, async object => {
+    const relative = `${object.hash.slice(0, 2)}/${object.hash}`;
+    await download(`https://resources.download.minecraft.net/${relative}`, safeJoin(assetObjectsRoot, relative), object.hash);
+    assetDone++;
+    if (assetDone % 50 === 0 || assetDone === objects.length) emit(sender, { stage: 'assets', message: `Загружаем ресурсы (${assetDone}/${objects.length})…`, total: objects.length, done: assetDone });
+  });
+  if (index.virtual) {
+    const virtualRoot = path.join(gameDir, 'assets', 'virtual', 'legacy');
+    await pool(Object.entries(index.objects || {}), 12, async ([name, object]) => {
+      const source = safeJoin(assetObjectsRoot, `${object.hash.slice(0, 2)}/${object.hash}`);
+      const target = safeJoin(virtualRoot, name);
+      await fs.promises.mkdir(path.dirname(target), { recursive: true });
+      if (!fs.existsSync(target)) {
+        try { await fs.promises.link(source, target); } catch { await fs.promises.copyFile(source, target); }
+      }
+    });
+  }
+
+  if (nativeJars.length) {
+    emit(sender, { stage: 'natives', message: 'Подготавливаем системные библиотеки…' });
+    for (const jar of nativeJars) {
+      if (process.platform === 'win32') {
+        await execFileAsync('tar.exe', ['-xf', jar, '-C', nativesDir], { windowsHide: true, timeout: 30000 });
+      } else if (process.platform === 'darwin') {
+        await execFileAsync('ditto', ['-x', '-k', jar, nativesDir], { timeout: 30000 });
+      } else {
+        await execFileAsync('unzip', ['-o', '-q', jar, '-d', nativesDir], { timeout: 30000 });
+      }
+    }
+  }
+
+  let loggingConfigPath = '';
+  const loggingFile = meta.logging?.client?.file;
+  if (loggingFile?.url && loggingFile.id) {
+    loggingConfigPath = safeJoin(path.join(gameDir, 'assets', 'log_configs'), loggingFile.id);
+    await download(loggingFile.url, loggingConfigPath, loggingFile.sha1);
+  }
+  const majorVersion = Number(meta.javaVersion?.majorVersion || (versionId.startsWith('1.21') ? 21 : versionId.startsWith('1.17') || versionId.startsWith('1.18') || versionId.startsWith('1.19') || versionId.startsWith('1.20') ? 17 : 8));
+  const java = await findJava(gameDir, majorVersion);
+  const a = account.auth;
+  const vars = {
+    auth_player_name: account.profile.name,
+    version_name: versionId,
+    game_directory: gameDir,
+    assets_root: path.join(gameDir, 'assets'),
+    assets_index_name: assetIndex.id,
+    auth_uuid: account.profile.id,
+    auth_access_token: a.minecraftAccessToken,
+    auth_session: a.minecraftAccessToken,
+    clientid: a.clientId || '',
+    game_assets: path.join(gameDir, 'assets', 'virtual', 'legacy'),
+    auth_xuid: a.xuid || '',
+    user_type: 'msa',
+    version_type: meta.type || 'release',
+    natives_directory: nativesDir,
+    launcher_name: 'Luna Visuals Client',
+    launcher_version: '0.1.0',
+    classpath: classpath.join(path.delimiter),
+    classpath_separator: path.delimiter,
+    library_directory: librariesRoot,
+    user_properties: '{}',
+    path: loggingConfigPath,
+    resolution_width: '1280',
+    resolution_height: '720'
+  };
+  let gameArgs = [];
+  if (meta.arguments?.game) gameArgs = selectArgs(meta.arguments.game, vars);
+  else if (meta.minecraftArguments) gameArgs = meta.minecraftArguments.split(' ').map(value => substitute(value, vars));
+  else throw new Error('У этой версии нет поддерживаемых аргументов запуска.');
+  let jvmArgs = meta.arguments?.jvm ? selectArgs(meta.arguments.jvm, vars) : [];
+  jvmArgs = jvmArgs.filter(arg => !arg.startsWith('-XstartOnFirstThread'));
+  if (!jvmArgs.some(arg => arg.startsWith('-Djava.library.path='))) jvmArgs.push(`-Djava.library.path=${nativesDir}`);
+  if (!jvmArgs.includes('-cp') && !jvmArgs.includes('-classpath')) jvmArgs.push('-cp', vars.classpath);
+  if (!jvmArgs.some(arg => arg.startsWith('-Xmx'))) jvmArgs.push('-Xmx2G');
+  jvmArgs.push(meta.mainClass);
+  const args = [...jvmArgs, ...gameArgs];
+  emit(sender, { stage: 'launch', message: 'Запускаем Minecraft…' });
+  const child = spawn(java, args, { cwd: gameDir, detached: true, windowsHide: false, stdio: 'ignore' });
+  child.once('error', error => emit(sender, { stage: 'error', message: `Не удалось запустить Java: ${error.message}` }));
+  child.once('spawn', () => emit(sender, { stage: 'started', message: `Minecraft ${versionId} запущен.` }));
+  child.unref();
+  return { ok: true, pid: child.pid, version: versionId };
+}
+
+module.exports = { launchMinecraft };

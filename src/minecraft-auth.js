@@ -135,7 +135,8 @@ async function signIn(sender, shell) {
       minecraftAccessToken: mc.access_token,
       uuid: profile.id,
       name: profile.name,
-      xuid: claim.xid || ''
+      xuid: claim.xid || '',
+      clientId: CLIENT_ID
     }
   };
 }

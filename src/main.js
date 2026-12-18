@@ -3,6 +3,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const https = require('node:https');
 const { signIn: signInMicrosoft, cancel: cancelMicrosoftSignIn } = require('./minecraft-auth');
+const { launchMinecraft } = require('./game-launcher');
 
 const MANIFEST_URL = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json';
 let mainWindow;
@@ -36,7 +37,10 @@ ipcMain.handle('auth:sign-out', () => {
   authenticatedAccount = null;
   return { signedIn: false };
 });
-
+ipcMain.handle('game:launch', async (event, versionId) => {
+  if (!authenticatedAccount) throw new Error('Сначала войди в Microsoft и подтверди лицензию Minecraft Java.');
+  return launchMinecraft({ app, sender: event.sender, versionId, account: authenticatedAccount });
+});
 
 function createWindow() {
   mainWindow = new BrowserWindow({

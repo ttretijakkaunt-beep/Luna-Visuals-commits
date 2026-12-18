@@ -165,18 +165,34 @@ document.getElementById('home-profile-form').addEventListener('submit', event =>
   updateNickUI(nick);
 });
 
-document.getElementById('play-button').addEventListener('click', async event => {
-  const button = event.currentTarget;
+const playButton = document.getElementById('play-button');
+const restorePlayButton = () => {
+  playButton.disabled = false;
+  playButton.innerHTML = '<span>▶</span> Запустить Minecraft <i>→</i>';
+};
+window.luna?.onGameProgress(payload => {
+  document.getElementById('home-download-status').textContent = payload.message;
+  if (payload.stage === 'started' || payload.stage === 'error') restorePlayButton();
+});
+playButton.addEventListener('click', async () => {
   const state = await authApi?.state().catch(() => ({ signedIn: false }));
   if (!state?.signedIn) {
     setPage('profile');
     authSignInButton.focus();
     return;
   }
-  const original = button.innerHTML;
-  button.disabled = true;
-  button.textContent = 'Профиль проверен; запуск игры ещё не подключён';
-  setTimeout(() => { button.innerHTML = original; button.disabled = false; }, 3500);
+  playButton.disabled = true;
+  playButton.textContent = 'Подготавливаем Minecraft…';
+  document.getElementById('home-download-status').textContent = 'Проверка клиента, библиотек и ресурсов…';
+  try {
+    const result = await window.luna.launchMinecraft(selectedVersion());
+    if (!result?.ok) throw new Error('Не удалось запустить игру.');
+    document.getElementById('home-download-status').textContent = `Minecraft ${result.version} запускается`;
+    restorePlayButton();
+  } catch (error) {
+    document.getElementById('home-download-status').textContent = error.message || 'Ошибка запуска Minecraft';
+    restorePlayButton();
+  }
 });
 
 const versionSelect = document.getElementById('version-select');
@@ -187,7 +203,7 @@ const progressStatus = document.getElementById('download-status');
 const progressPercent = document.getElementById('download-percent');
 const releaseCount = document.getElementById('release-count');
 const latestLabel = document.getElementById('latest-version');
-const selectedVersion = () => versionSelect.value || localStorage.getItem('luna-version') || latestVersion;
+const selectedVersion = () => versionSelect.value || localStorage.getItem('luna-version') || latestVersion || '1.21.11';
 const bootVersion = localStorage.getItem('luna-version') || '1.21.11';
 document.getElementById('home-version').textContent = bootVersion;
 document.getElementById('home-download-status').textContent = localStorage.getItem(`luna-downloaded-${bootVersion}`) === 'true' ? 'Файл готов' : 'Ещё не загружен';
