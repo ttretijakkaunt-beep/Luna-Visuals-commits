@@ -21,6 +21,8 @@ function updateNickUI(nick) {
   document.getElementById('home-nick').textContent = nick;
   document.getElementById('profile-preview').textContent = nick;
   document.getElementById('profile-avatar').textContent = (nick[0] || 'L').toUpperCase();
+  document.getElementById('home-avatar').textContent = (nick[0] || 'L').toUpperCase();
+  document.getElementById('home-nickname').value = localStorage.getItem('luna-nickname') || '';
 }
 updateNickUI(getNick());
 const nicknameInput = document.getElementById('nickname');
@@ -44,6 +46,19 @@ document.getElementById('profile-form').addEventListener('submit', event => {
   message.classList.add('show');
   setTimeout(() => message.classList.remove('show'), 1800);
 });
+document.getElementById('home-profile-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const input = document.getElementById('home-nickname');
+  const nick = input.value.trim();
+  if (!/^[A-Za-z0-9_]{3,16}$/.test(nick)) {
+    input.setCustomValidity('Введите 3–16 символов: латинские буквы, цифры или _.');
+    input.reportValidity();
+    input.addEventListener('input', () => input.setCustomValidity(''), { once: true });
+    return;
+  }
+  localStorage.setItem('luna-nickname', nick);
+  updateNickUI(nick);
+});
 
 document.getElementById('play-button').addEventListener('click', () => {
   const button = document.getElementById('play-button');
@@ -60,14 +75,20 @@ const progressPercent = document.getElementById('download-percent');
 const releaseCount = document.getElementById('release-count');
 const latestLabel = document.getElementById('latest-version');
 const selectedVersion = () => versionSelect.value || localStorage.getItem('luna-version') || latestVersion;
+const bootVersion = localStorage.getItem('luna-version') || '1.21.11';
+document.getElementById('home-version').textContent = bootVersion;
+document.getElementById('launch-version-label').textContent = `Minecraft ${bootVersion}`;
+document.getElementById('home-download-status').textContent = localStorage.getItem(`luna-downloaded-${bootVersion}`) === 'true' ? 'Файл готов' : 'Ещё не загружен';
 
 function selectVersionInUI(id) {
   if (![...versionSelect.options].some(option => option.value === id)) return;
   versionSelect.value = id;
   localStorage.setItem('luna-version', id);
   document.getElementById('home-version').textContent = id;
+  document.getElementById('launch-version-label').textContent = `Minecraft ${id}`;
   const saved = localStorage.getItem(`luna-downloaded-${id}`) === 'true';
-  document.getElementById('home-version-type').textContent = saved ? 'Официальный клиент загружен' : 'Официальный релиз · Fabric пока не подключён';
+  document.getElementById('home-version-type').textContent = saved ? 'Клиентский файл уже загружен' : 'Выбрать или загрузить версию';
+  document.getElementById('home-download-status').textContent = saved ? 'Файл готов' : 'Ещё не загружен';
 }
 
 async function loadVersions() {
@@ -89,7 +110,8 @@ async function loadVersions() {
       return option;
     }));
     const preferred = localStorage.getItem('luna-version');
-    const chosen = manifestVersions.some(item => item.id === preferred) ? preferred : latestVersion;
+    const initialVersion = manifestVersions.some(item => item.id === '1.21.11') ? '1.21.11' : latestVersion;
+    const chosen = manifestVersions.some(item => item.id === preferred) ? preferred : initialVersion;
     selectVersionInUI(chosen);
     versionSelect.disabled = false;
     downloadButton.disabled = false;

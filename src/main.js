@@ -8,9 +8,10 @@ let mainWindow;
 
 function createWindow() {
   mainWindow = new BrowserWindow({
-    width: 1180,
-    height: 760,
-    minWidth: 880,
+    width: 1440,
+    height: 900,
+    maximized: true,
+    minWidth: 900,
     minHeight: 620,
     backgroundColor: '#090c14',
     title: 'Luna Visuals Client',
