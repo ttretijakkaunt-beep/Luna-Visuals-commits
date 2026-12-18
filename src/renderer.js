@@ -36,24 +36,90 @@ function setPage(name) {
 navItems.forEach(item => item.addEventListener('click', () => setPage(item.dataset.page)));
 document.querySelectorAll('[data-goto]').forEach(button => button.addEventListener('click', () => setPage(button.dataset.goto)));
 
-async function openOfficialLauncher(button) {
-  const original = button.innerHTML;
-  button.disabled = true;
-  button.textContent = 'Проверяем официальный лаунчер…';
-  try {
-    if (!window.luna?.checkOfficialLauncher || !window.luna?.openOfficialLauncher) throw new Error('Открой приложение Electron, чтобы проверить и открыть официальный лаунчер.');
-    const check = await window.luna.checkOfficialLauncher();
-    if (!check.installed) throw new Error('Официальный Minecraft Launcher не найден. Установи его с minecraft.net и повтори проверку.');
-    button.textContent = 'Лаунчер найден — открываем…';
-    await window.luna.openOfficialLauncher();
-    button.textContent = 'Лаунчер найден и открыт';
-  } catch (error) {
-    button.textContent = error.message || 'Не удалось открыть официальный лаунчер';
+const authApi = window.luna?.auth;
+const authOverlay = document.getElementById('auth-overlay');
+const authDescription = document.getElementById('auth-description');
+const authCodeBox = document.getElementById('auth-code-box');
+const authError = document.getElementById('auth-error');
+const authCancel = document.getElementById('auth-cancel');
+const authSignInButton = document.getElementById('account-sign-in');
+const authSignOutButton = document.getElementById('account-sign-out');
+let authCancelledByUser = false;
+function renderAccount(state) {
+  const status = document.getElementById('account-status');
+  const detail = document.getElementById('account-detail');
+  const topStatus = document.getElementById('auth-top-status');
+  if (state?.signedIn && state.profile) {
+    status.textContent = `Выполнен вход: ${state.profile.name}`;
+    detail.textContent = 'Лицензия Minecraft Java подтверждена.';
+    authSignInButton.hidden = true;
+    authSignOutButton.hidden = false;
+    topStatus.innerHTML = '<i></i> ЛИЦЕНЗИЯ ПОДТВЕРЖДЕНА';
+  } else {
+    status.textContent = 'Не выполнен вход';
+    detail.textContent = 'Войдите через Microsoft, чтобы подтвердить лицензию.';
+    authSignInButton.hidden = false;
+    authSignOutButton.hidden = true;
+    topStatus.innerHTML = '<i></i> НЕ ВОЙДЁН';
   }
-  setTimeout(() => { button.innerHTML = original; button.disabled = false; }, 4000);
 }
-document.getElementById('play-button').addEventListener('click', event => openOfficialLauncher(event.currentTarget));
-document.getElementById('account-open-launcher').addEventListener('click', event => openOfficialLauncher(event.currentTarget));
+function closeAuthDialog(cancel = true) {
+  authOverlay.hidden = true;
+  if (cancel) authApi?.cancel();
+}
+if (authApi) {
+  authApi.onDeviceCode(payload => {
+    document.getElementById('auth-user-code').textContent = payload.userCode;
+    authCodeBox.hidden = false;
+    authDescription.textContent = 'В браузере откроется официальный сайт Microsoft. Введи там показанный код и подтверди вход.';
+  });
+  authApi.onStatus(payload => { authDescription.textContent = payload.message; });
+  authApi.state().then(renderAccount).catch(() => renderAccount({ signedIn: false }));
+  authSignInButton.addEventListener('click', async () => {
+    authCancelledByUser = false;
+    authOverlay.hidden = false;
+    authCodeBox.hidden = true;
+    authError.hidden = true;
+    authDescription.textContent = 'Подключаемся к Microsoft…';
+    authCancel.disabled = false;
+    authCancel.textContent = 'Отмена';
+    try {
+      const result = await authApi.signIn();
+      if (authCancelledByUser) return;
+      renderAccount(result);
+      authDescription.textContent = `Вход выполнен: ${result.profile.name}. Лицензия проверена.`;
+      authCodeBox.hidden = true;
+      authCancel.textContent = 'Готово';
+      authCancel.disabled = false;
+    } catch (error) {
+      if (authCancelledByUser) return;
+      authError.textContent = error.message || 'Не удалось выполнить вход.';
+      authError.hidden = false;
+      authDescription.textContent = 'Вход не завершён.';
+      authCancel.textContent = 'Закрыть';
+    }
+  });
+  authSignOutButton.addEventListener('click', async () => {
+    await authApi.signOut();
+    renderAccount({ signedIn: false });
+  });
+  authCancel.addEventListener('click', () => {
+    if (!authCancel.disabled && authCancel.textContent === 'Готово') { authOverlay.hidden = true; return; }
+    authCancelledByUser = true;
+    closeAuthDialog(true);
+  });
+  document.getElementById('auth-close').addEventListener('click', () => {
+    authCancelledByUser = true;
+    closeAuthDialog(true);
+  });
+  document.getElementById('auth-copy-code').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(document.getElementById('auth-user-code').textContent);
+      document.getElementById('auth-copy-code').textContent = 'Скопировано';
+    } catch { authError.textContent = 'Не удалось скопировать код — выдели его вручную.'; authError.hidden = false; }
+  });
+  authOverlay.addEventListener('click', event => { if (event.target === authOverlay) { authCancelledByUser = true; closeAuthDialog(true); } });
+}
 
 function getNick() { return localStorage.getItem('luna-nickname') || 'Игрок'; }
 function updateNickUI(nick) {
@@ -99,7 +165,19 @@ document.getElementById('home-profile-form').addEventListener('submit', event =>
   updateNickUI(nick);
 });
 
-document.getElementById('play-button').addEventListener('click', event => openOfficialLauncher(event.currentTarget));
+document.getElementById('play-button').addEventListener('click', async event => {
+  const button = event.currentTarget;
+  const state = await authApi?.state().catch(() => ({ signedIn: false }));
+  if (!state?.signedIn) {
+    setPage('profile');
+    authSignInButton.focus();
+    return;
+  }
+  const original = button.innerHTML;
+  button.disabled = true;
+  button.textContent = 'Профиль проверен; запуск игры ещё не подключён';
+  setTimeout(() => { button.innerHTML = original; button.disabled = false; }, 3500);
+});
 
 const versionSelect = document.getElementById('version-select');
 const downloadButton = document.getElementById('download-button');

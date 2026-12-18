@@ -2,12 +2,12 @@ const { app, BrowserWindow, ipcMain, shell } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const https = require('node:https');
-const { execFile } = require('node:child_process');
-const { promisify } = require('node:util');
-const execFileAsync = promisify(execFile);
+const { signIn: signInMicrosoft, cancel: cancelMicrosoftSignIn } = require('./minecraft-auth');
 
 const MANIFEST_URL = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json';
 let mainWindow;
+let authenticatedAccount = null;
+let signInInProgress = false;
 
 ipcMain.handle('window:minimize', event => BrowserWindow.fromWebContents(event.sender)?.minimize());
 ipcMain.handle('window:toggle-maximize', event => {
@@ -19,58 +19,24 @@ ipcMain.handle('window:toggle-maximize', event => {
 ipcMain.handle('window:close', event => BrowserWindow.fromWebContents(event.sender)?.close());
 ipcMain.handle('window:is-maximized', event => BrowserWindow.fromWebContents(event.sender)?.isMaximized() ?? false);
 
-async function officialLauncherInstalled() {
-  const candidates = [];
-  if (process.platform === 'win32') {
-    candidates.push(
-      path.join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'Minecraft Launcher', 'MinecraftLauncher.exe'),
-      path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Minecraft Launcher', 'MinecraftLauncher.exe')
-    );
-    if (candidates.some(candidate => fs.existsSync(candidate))) return true;
-    try {
-      const { stdout } = await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', "Get-StartApps | Where-Object { $_.Name -like '*Minecraft Launcher*' } | Select-Object -First 1 -ExpandProperty AppID"], { windowsHide: true, timeout: 10000 });
-      return Boolean(stdout.trim());
-    } catch { return false; }
+ipcMain.handle('auth:state', () => authenticatedAccount ? { signedIn: true, profile: authenticatedAccount.profile } : { signedIn: false });
+ipcMain.handle('auth:sign-in', async event => {
+  if (signInInProgress) throw new Error('Вход уже выполняется.');
+  signInInProgress = true;
+  try {
+    const account = await signInMicrosoft(event.sender, shell);
+    authenticatedAccount = account;
+    return { signedIn: true, profile: account.profile };
+  } finally {
+    signInInProgress = false;
   }
-  if (process.platform === 'darwin') return ['/Applications/Minecraft.app', path.join(app.getPath('home'), 'Applications', 'Minecraft.app')].some(candidate => fs.existsSync(candidate));
-  if (process.platform === 'linux') {
-    try { await execFileAsync('which', ['minecraft-launcher'], { timeout: 5000 }); return true; }
-    catch { return false; }
-  }
-  return false;
-}
-
-ipcMain.handle('official-launcher:check', async () => ({ installed: await officialLauncherInstalled() }));
-ipcMain.handle('official-launcher:open', async () => {
-  const candidates = [];
-  if (process.platform === 'win32') {
-    candidates.push(
-      path.join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'Minecraft Launcher', 'MinecraftLauncher.exe'),
-      path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Minecraft Launcher', 'MinecraftLauncher.exe')
-    );
-  } else if (process.platform === 'darwin') {
-    candidates.push('/Applications/Minecraft.app');
-  }
-  for (const candidate of candidates) {
-    if (!fs.existsSync(candidate)) continue;
-    const error = await shell.openPath(candidate);
-    if (!error) return { opened: true };
-  }
-  if (process.platform === 'win32') {
-    const ps = "$app = Get-StartApps | Where-Object { $_.Name -like '*Minecraft Launcher*' } | Select-Object -First 1; if ($null -eq $app) { exit 3 }; Start-Process explorer.exe -ArgumentList ('shell:AppsFolder\\' + $app.AppID)";
-    try {
-      await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { windowsHide: true, timeout: 10000 });
-      return { opened: true };
-    } catch {
-      throw new Error('Не удалось найти официальный Minecraft Launcher. Установи его с minecraft.net, затем попробуй снова.');
-    }
-  }
-  if (process.platform === 'linux') {
-    try { await execFileAsync('minecraft-launcher', [], { timeout: 10000 }); return { opened: true }; }
-    catch { throw new Error('Не найден официальный Minecraft Launcher в PATH.'); }
-  }
-  throw new Error('Не удалось найти официальный Minecraft Launcher.');
 });
+ipcMain.on('auth:cancel', () => cancelMicrosoftSignIn());
+ipcMain.handle('auth:sign-out', () => {
+  authenticatedAccount = null;
+  return { signedIn: false };
+});
+
 
 function createWindow() {
   mainWindow = new BrowserWindow({
