@@ -29,13 +29,14 @@ ipcMain.handle('game:launch', async (event, versionId, nick) => {
 });
 
 function offlineAccount(nick) {
-  const name = (nick || 'Игрок').trim() || 'Игрок';
+  const name = (nick || 'Игрок').trim().slice(0, 16) || 'Игрок';
   const h = crypto.createHash('md5').update('OfflinePlayer:' + name, 'utf8').digest();
   h[6] = (h[6] & 0x0f) | 0x30;
   h[8] = (h[8] & 0x3f) | 0x80;
   const x = h.toString('hex');
   const uuid = x.slice(0,8)+'-'+x.slice(8,12)+'-'+x.slice(12,16)+'-'+x.slice(16,20)+'-'+x.slice(20);
-  return { profile: { id: x, name }, accessToken: '0', access_token: '0', token: '0', userType: 'legacy', user_type: 'legacy', xuid: '', uuid, name, id: x, session: 'token:0:' + x };
+  const auth = { minecraftAccessToken: '0', accessToken: '0', access_token: '0', token: '0', userType: 'legacy', user_type: 'legacy', xuid: '', uuid, session: 'token:0:' + x };
+  return { profile: { id: x, name }, auth, accessToken: '0', access_token: '0', token: '0', userType: 'legacy', user_type: 'legacy', xuid: '', uuid, name, id: x, session: 'token:0:' + x };
 }
 
 function createWindow() {
