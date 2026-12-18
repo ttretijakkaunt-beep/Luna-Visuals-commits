@@ -17,7 +17,6 @@ ipcMain.handle('window:toggle-maximize', event => {
 ipcMain.handle('window:close', event => BrowserWindow.fromWebContents(event.sender)?.close());
 ipcMain.handle('window:is-maximized', event => BrowserWindow.fromWebContents(event.sender)?.isMaximized() ?? false);
 
-// ---- Запуск Minecraft в офлайне (без проверки лицензии) ----
 ipcMain.handle('luna:launch-offline', async (_event, versionId, nick) => {
   try { return await launchOffline(versionId, nick); }
   catch (e) { return { ok: false, error: e.message || 'Не удалось запустить Minecraft' }; }
