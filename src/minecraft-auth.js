@@ -23,6 +23,8 @@ function requestJson(url, { method = 'GET', headers = {}, body } = {}) {
           let message = data.error_description || data.Message || data.message || `HTTP ${response.statusCode}`;
           if (/AADSTS700016/.test(message)) {
             message = 'Microsoft не находит это приложение для личного аккаунта. В Entra измени тип поддерживаемых аккаунтов на «Личные учётные записи Microsoft» или на «Любая организация и личные учётные записи», сохрани и повтори вход.';
+          } else if (/AADSTS70002/.test(message)) {
+            message = 'Microsoft не считает приложение публичным клиентом. В Entra открой Authentication → Параметры и включи «Разрешить потоки общедоступного клиента», затем сохрани и повтори вход.';
           }
           const error = new Error(message);
           error.statusCode = response.statusCode;
