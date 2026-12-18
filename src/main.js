@@ -2,9 +2,13 @@ const { app, BrowserWindow, ipcMain } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const https = require('node:https');
+const { shell } = require('electron');
+const { signIn: signInMicrosoft, cancel: cancelMicrosoftSignIn } = require('./minecraft-auth');
 
 const MANIFEST_URL = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json';
 let mainWindow;
+let authenticatedAccount = null;
+let signInInProgress = false;
 
 ipcMain.handle('window:minimize', event => BrowserWindow.fromWebContents(event.sender)?.minimize());
 ipcMain.handle('window:toggle-maximize', event => {
@@ -15,6 +19,24 @@ ipcMain.handle('window:toggle-maximize', event => {
 });
 ipcMain.handle('window:close', event => BrowserWindow.fromWebContents(event.sender)?.close());
 ipcMain.handle('window:is-maximized', event => BrowserWindow.fromWebContents(event.sender)?.isMaximized() ?? false);
+
+ipcMain.handle('auth:state', () => authenticatedAccount ? { signedIn: true, profile: authenticatedAccount.profile } : { signedIn: false });
+ipcMain.handle('auth:sign-in', async event => {
+  if (signInInProgress) throw new Error('Вход уже выполняется.');
+  signInInProgress = true;
+  try {
+    const account = await signInMicrosoft(event.sender, shell);
+    authenticatedAccount = account;
+    return { signedIn: true, profile: account.profile };
+  } finally {
+    signInInProgress = false;
+  }
+});
+ipcMain.on('auth:cancel', () => cancelMicrosoftSignIn());
+ipcMain.handle('auth:sign-out', () => {
+  authenticatedAccount = null;
+  return { signedIn: false };
+});
 
 function createWindow() {
   mainWindow = new BrowserWindow({
