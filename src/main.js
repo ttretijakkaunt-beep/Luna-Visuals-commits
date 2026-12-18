@@ -6,11 +6,23 @@ const https = require('node:https');
 const MANIFEST_URL = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json';
 let mainWindow;
 
+ipcMain.handle('window:minimize', event => BrowserWindow.fromWebContents(event.sender)?.minimize());
+ipcMain.handle('window:toggle-maximize', event => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  if (!win) return false;
+  if (win.isMaximized()) win.unmaximize(); else win.maximize();
+  return win.isMaximized();
+});
+ipcMain.handle('window:close', event => BrowserWindow.fromWebContents(event.sender)?.close());
+ipcMain.handle('window:is-maximized', event => BrowserWindow.fromWebContents(event.sender)?.isMaximized() ?? false);
+
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1440,
     height: 900,
     maximized: true,
+    frame: false,
+    resizable: true,
     minWidth: 900,
     minHeight: 620,
     backgroundColor: '#090c14',

@@ -73,3 +73,5 @@ button.home-card:hover{border-color:#93a9ff8c;box-shadow:0 8px 26px #516ddc2b}
 #page-home .home-card{border-radius:12px}
 #page-home .home-bottom{margin-top:0;padding-top:18px;padding-bottom:18px}
 #page-home .hero{margin-bottom:0}
+/* Frameless Electron title bar: one coherent set of custom window controls. */
+.titlebar{-webkit-app-region:drag;cursor:default}.app-brand,.window-buttons{-webkit-app-region:no-drag}.window-buttons button{width:46px;display:grid;place-items:center;font-family:'Segoe UI Symbol',Arial,sans-serif;font-size:15px;color:#bec7dc;transition:background .15s,color .15s}.window-buttons button:hover{background:#ffffff12;color:#fff}.window-buttons button.close:hover{background:#c7465c;color:#fff}.window-buttons button:focus-visible{outline:1px solid #9aaeff;outline-offset:-3px}

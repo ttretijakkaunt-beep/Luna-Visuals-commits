@@ -4,6 +4,26 @@ const desktopApi = window.luna || {
   onDownloadProgress: () => () => {}
 };
 const pages = [...document.querySelectorAll('.page')];
+const windowApi = window.luna?.window;
+if (windowApi) {
+  const minimize = document.getElementById('window-minimize');
+  const maximize = document.getElementById('window-maximize');
+  const close = document.getElementById('window-close');
+  minimize.addEventListener('click', () => windowApi.minimize());
+  close.addEventListener('click', () => windowApi.close());
+  const refreshMaximizeIcon = async () => {
+    const maximized = await windowApi.isMaximized();
+    maximize.textContent = maximized ? '❐' : '□';
+    maximize.title = maximized ? 'Восстановить окно' : 'Развернуть';
+    maximize.setAttribute('aria-label', maximize.title);
+  };
+  maximize.addEventListener('click', async () => { await windowApi.toggleMaximize(); refreshMaximizeIcon(); });
+  document.querySelector('.titlebar').addEventListener('dblclick', event => {
+    if (!event.target.closest('.window-buttons')) windowApi.toggleMaximize().then(refreshMaximizeIcon);
+  });
+  refreshMaximizeIcon();
+}
+
 const navItems = [...document.querySelectorAll('.nav-item')];
 let manifestVersions = [];
 let latestVersion = '';
