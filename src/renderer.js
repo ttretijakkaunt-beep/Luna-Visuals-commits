@@ -36,25 +36,6 @@ function setPage(name) {
 navItems.forEach(item => item.addEventListener('click', () => setPage(item.dataset.page)));
 document.querySelectorAll('[data-goto]').forEach(button => button.addEventListener('click', () => setPage(button.dataset.goto)));
 
-async function openOfficialLauncher(button) {
-  const original = button.innerHTML;
-  button.disabled = true;
-  button.textContent = 'Проверяем официальный лаунчер…';
-  try {
-    if (!window.luna?.checkOfficialLauncher || !window.luna?.openOfficialLauncher) throw new Error('Открой приложение Electron, чтобы проверить и открыть официальный лаунчер.');
-    const check = await window.luna.checkOfficialLauncher();
-    if (!check.installed) throw new Error('Официальный Minecraft Launcher не найден. Установи его с minecraft.net и повтори проверку.');
-    button.textContent = 'Лаунчер найден — открываем…';
-    await window.luna.openOfficialLauncher();
-    button.textContent = 'Лаунчер найден и открыт';
-  } catch (error) {
-    button.textContent = error.message || 'Не удалось открыть официальный лаунчер';
-  }
-  setTimeout(() => { button.innerHTML = original; button.disabled = false; }, 4000);
-}
-document.getElementById('play-button').addEventListener('click', event => openOfficialLauncher(event.currentTarget));
-document.getElementById('account-open-launcher').addEventListener('click', event => openOfficialLauncher(event.currentTarget));
-
 function getNick() { return localStorage.getItem('luna-nickname') || 'Игрок'; }
 function updateNickUI(nick) {
   document.getElementById('home-nick').textContent = nick;
@@ -98,8 +79,6 @@ document.getElementById('home-profile-form').addEventListener('submit', event =>
   localStorage.setItem('luna-nickname', nick);
   updateNickUI(nick);
 });
-
-document.getElementById('play-button').addEventListener('click', event => openOfficialLauncher(event.currentTarget));
 
 const versionSelect = document.getElementById('version-select');
 const downloadButton = document.getElementById('download-button');
@@ -187,3 +166,28 @@ downloadButton.addEventListener('click', async () => {
     downloadButton.innerHTML = '<span>↓</span> Скачать версию';
   }
 });
+
+// ---- Кнопка «Играть»: без проверки лицензии, без официального лаунчера ----
+async function playGame() {
+  const nick = getNick();
+  const version = selectedVersion();
+  const status = document.getElementById('home-download-status');
+  status.textContent = 'Запускаю...';
+
+  if (typeof window.luna?.launchOffline !== 'function') {
+    status.textContent = 'Запуск игры пока не подключён к Electron (нужен launch.js).';
+    return;
+  }
+  try {
+    const res = await window.luna.launchOffline(version, nick);
+    if (!res?.ok) throw new Error(res?.error || 'неизвестная ошибка');
+    status.textContent = `Игра запущена: ${nick} (offline)`;
+  } catch (error) {
+    status.textContent = 'Ошибка запуска: ' + (error.message || 'неизвестная ошибка');
+  }
+}
+document.getElementById('play-button').addEventListener('click', playGame);
+
+// Кнопка в профиле — пусть тоже просто запускает игру, без проверки лаунчера
+const accountOpenBtn = document.getElementById('account-open-launcher');
+if (accountOpenBtn) accountOpenBtn.addEventListener('click', playGame);
