@@ -53,7 +53,7 @@ jobs:
       - name: Build NSIS installer
         shell: pwsh
         run: |
-          $buildOutput = & npm run build 2>&1
+          $buildOutput = & npm run dist:win 2>&1
           $buildExitCode = $LASTEXITCODE
           $buildOutput | ForEach-Object { Write-Host $_ }
           if ($buildExitCode -ne 0) {
