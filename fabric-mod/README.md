@@ -8,7 +8,7 @@ Open the mouse-driven Click GUI with **Right Control**; press Escape to close. I
 
 Working HUD modules: FPS/ping; visible crosshair target name, distance, armor and health; keystrokes/CPS; player health/armor; dimension, XYZ and facing; active effects; armor durability; and main/off-hand names. Additional effects: jump rings/sparkles, movement particle trail, orbiting head particles, heart particles with a brief damage number on observed target health loss, a hit flash and a subtle ambience tint.
 
-Rebindable keys in Options → Controls: Right Shift toggles all HUD, F6 target, F7 keystrokes/CPS, F8 performance, F9 world info, F10 effects, F11 armor durability, F12 held items, Right Control opens Click GUI. Module settings and theme choice persist in `config/luna-visuals.properties`.
+Rebindable keys in Options → Controls: Right Shift opens Click GUI, F5 toggles all HUD, F6 target, F7 keystrokes/CPS, F8 performance, F9 world info, F10 effects, F11 armor durability, F12 held items. Module settings and theme choice persist in `config/luna-visuals.properties`.
 
 ViewModel, BabyMode, SwingAnimations, MenuSettings and cape/cosmetic rendering are listed as planned integrations and are not implemented yet. No aim assistance, automated attacks/clicking, packet manipulation, through-wall information, or server-side behavior.
 

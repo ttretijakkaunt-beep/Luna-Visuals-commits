@@ -41,7 +41,7 @@ public final class LunaVisualsClient implements ClientModInitializer {
             ResourceLocation.fromNamespaceAndPath(MOD_ID, "visuals")
     );
 
-    private static final KeyMapping TOGGLE_ALL = registerKey("key.luna_visuals.toggle_hud", GLFW.GLFW_KEY_RIGHT_SHIFT);
+    private static final KeyMapping TOGGLE_ALL = registerKey("key.luna_visuals.toggle_hud", GLFW.GLFW_KEY_F5);
     private static final KeyMapping TOGGLE_TARGET = registerKey("key.luna_visuals.toggle_target", GLFW.GLFW_KEY_F6);
     private static final KeyMapping TOGGLE_KEYS = registerKey("key.luna_visuals.toggle_keystrokes", GLFW.GLFW_KEY_F7);
     private static final KeyMapping TOGGLE_STATS = registerKey("key.luna_visuals.toggle_stats", GLFW.GLFW_KEY_F8);
@@ -49,7 +49,7 @@ public final class LunaVisualsClient implements ClientModInitializer {
     private static final KeyMapping TOGGLE_EFFECTS = registerKey("key.luna_visuals.toggle_effects", GLFW.GLFW_KEY_F10);
     private static final KeyMapping TOGGLE_GEAR = registerKey("key.luna_visuals.toggle_gear", GLFW.GLFW_KEY_F11);
     private static final KeyMapping TOGGLE_ITEMS = registerKey("key.luna_visuals.toggle_items", GLFW.GLFW_KEY_F12);
-    private static final KeyMapping OPEN_CLICK_GUI = registerKey("key.luna_visuals.click_gui", GLFW.GLFW_KEY_RIGHT_CONTROL);
+    private static final KeyMapping OPEN_CLICK_GUI = registerKey("key.luna_visuals.click_gui", GLFW.GLFW_KEY_RIGHT_SHIFT);
 
     private static final Deque<Long> LEFT_CLICKS = new ArrayDeque<>();
     private static final Deque<Long> RIGHT_CLICKS = new ArrayDeque<>();
