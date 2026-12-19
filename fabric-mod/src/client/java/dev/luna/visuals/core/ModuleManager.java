@@ -10,6 +10,7 @@ import dev.luna.visuals.modules.InterfaceModule;
 import dev.luna.visuals.modules.Keystrokes;
 import dev.luna.visuals.modules.MovementTrail;
 import dev.luna.visuals.modules.PlacementFx;
+import dev.luna.visuals.modules.SwordTrail;
 import dev.luna.visuals.modules.TargetEsp;
 import dev.luna.visuals.modules.Watermark;
 import dev.luna.visuals.modules.Zoom;
@@ -32,6 +33,7 @@ public final class ModuleManager {
 		MODULES.add(new CrosshairModule());
 		MODULES.add(new MovementTrail());
 		MODULES.add(new PlacementFx());
+		MODULES.add(new SwordTrail());
 		MODULES.add(new TargetEsp());
 		MODULES.add(new BlockOverlay());
 		MODULES.add(new AmbienceEye());
