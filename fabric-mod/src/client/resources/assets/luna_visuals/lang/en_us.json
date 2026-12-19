@@ -1,4 +1,12 @@
 {
   "key.category.luna_visuals.visuals": "Luna Visuals",
-  "key.luna_visuals.toggle_hud": "Toggle Luna HUD"
+  "key.luna_visuals.toggle_hud": "Toggle all Luna HUD modules",
+  "key.luna_visuals.toggle_target": "Toggle target card",
+  "key.luna_visuals.toggle_keystrokes": "Toggle keystrokes and CPS",
+  "key.luna_visuals.toggle_stats": "Toggle FPS and ping",
+  "key.luna_visuals.toggle_world": "Toggle coordinates and direction",
+  "key.luna_visuals.toggle_effects": "Toggle active effects list",
+  "key.luna_visuals.toggle_gear": "Toggle armor durability",
+  "key.luna_visuals.toggle_items": "Toggle held item names",
+  "key.luna_visuals.click_gui": "Open Luna Click GUI"
 }
