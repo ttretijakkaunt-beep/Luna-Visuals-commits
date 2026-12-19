@@ -1,11 +1,16 @@
 package dev.luna.visuals.core;
 
+import dev.luna.visuals.modules.AmbienceEye;
 import dev.luna.visuals.modules.ArmorHud;
+import dev.luna.visuals.modules.BlockOverlay;
 import dev.luna.visuals.modules.CrosshairModule;
 import dev.luna.visuals.modules.FullBright;
 import dev.luna.visuals.modules.InfoHud;
 import dev.luna.visuals.modules.InterfaceModule;
 import dev.luna.visuals.modules.Keystrokes;
+import dev.luna.visuals.modules.MovementTrail;
+import dev.luna.visuals.modules.PlacementFx;
+import dev.luna.visuals.modules.TargetEsp;
 import dev.luna.visuals.modules.Watermark;
 import dev.luna.visuals.modules.Zoom;
 
@@ -25,6 +30,11 @@ public final class ModuleManager {
 		MODULES.add(new FullBright());
 		MODULES.add(new Zoom());
 		MODULES.add(new CrosshairModule());
+		MODULES.add(new MovementTrail());
+		MODULES.add(new PlacementFx());
+		MODULES.add(new TargetEsp());
+		MODULES.add(new BlockOverlay());
+		MODULES.add(new AmbienceEye());
 		// HUD
 		MODULES.add(new Watermark());
 		MODULES.add(new InfoHud());

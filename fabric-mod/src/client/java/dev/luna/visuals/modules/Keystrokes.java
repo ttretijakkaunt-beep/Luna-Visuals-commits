@@ -3,6 +3,7 @@ package dev.luna.visuals.modules;
 import dev.luna.visuals.core.Category;
 import dev.luna.visuals.core.Module;
 import dev.luna.visuals.settings.BooleanSetting;
+import dev.luna.visuals.settings.ModeSetting;
 import dev.luna.visuals.util.Anim;
 import dev.luna.visuals.util.Render2D;
 import dev.luna.visuals.util.Theme;
@@ -17,6 +18,7 @@ public class Keystrokes extends Module {
 
 	private final BooleanSetting mouse = add(new BooleanSetting("Mouse buttons", true));
 	private final BooleanSetting space = add(new BooleanSetting("Space bar", true));
+	private final ModeSetting animation = add(new ModeSetting("Animation", "Smooth", "Smooth", "Pulse", "Glow", "Slide"));
 
 	// W A S D LMB RMB SPACE
 	private final float[] anim = new float[7];
@@ -62,13 +64,23 @@ public class Keystrokes extends Module {
 	}
 
 	private void key(GuiGraphics g, String label, int x, int y, int w, int h, float a) {
+		boolean pressed = a > 0.03f;
+		if (animation.is("Glow") && pressed) {
+			Render2D.roundRect(g, x - 2, y - 2, w + 4, h + 4, 5,
+					Theme.withAlpha(Theme.accent(), Math.round(45 + 65 * a)));
+		}
 		int bg = Theme.lerp(0xC00B0714, Theme.withAlpha(Theme.accent(), 0xE0), a);
 		Render2D.roundRect(g, x, y, w, h, 3, bg);
 		int fg = Theme.lerp(Theme.TEXT_DIM, 0xFFFFFFFF, a);
+		if (animation.is("Pulse") && pressed) {
+			float pulse = (float) (0.65 + 0.35 * Math.sin(System.nanoTime() / 95_000_000.0));
+			fg = Theme.withAlpha(0xFFFFFFFF, Math.round(150 + 105 * pulse));
+		}
 		if (label == null) {
 			Render2D.rect(g, x + w / 2 - 10, y + h / 2, 20, 1, fg);
 		} else {
-			Render2D.text(g, label, x + (w - Render2D.textWidth(label)) / 2,
+			int slide = animation.is("Slide") ? Math.round((1f - a) * 3f) : 0;
+			Render2D.text(g, label, x + (w - Render2D.textWidth(label)) / 2 + slide,
 					y + (h - Render2D.textHeight()) / 2 + 1, fg, false);
 		}
 	}
