@@ -134,7 +134,7 @@ async function findJava(gameDir, majorVersion) {
 function emit(sender, payload) { if (sender && !sender.isDestroyed()) sender.send('game:progress', payload); }
 
 async function launchMinecraft({ app, sender, versionId, account }) {
-  if (!account?.profile?.id || !account?.auth?.minecraftAccessToken) throw new Error('Сначала войди в Microsoft и подтверди лицензию Minecraft Java.');
+  
   const manifest = await getJson(MANIFEST_URL);
   const record = manifest.versions.find(v => v.id === versionId && v.type === 'release');
   if (!record) throw new Error('Выбрана неизвестная официальная версия Minecraft.');
@@ -241,7 +241,7 @@ async function launchMinecraft({ app, sender, versionId, account }) {
     clientid: a.clientId || '',
     game_assets: path.join(gameDir, 'assets', 'virtual', 'legacy'),
     auth_xuid: a.xuid || '',
-    user_type: 'msa',
+    user_type: 'legacy',
     version_type: meta.type || 'release',
     natives_directory: nativesDir,
     launcher_name: 'Luna Visuals Client',
