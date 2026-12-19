@@ -3,16 +3,16 @@ package com.lunavisuals.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.multiplayer.PlayerInfo;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.core.particles.ParticleTypes;
@@ -36,9 +36,9 @@ import java.util.Properties;
  */
 public final class LunaVisualsClient implements ClientModInitializer {
     private static final String MOD_ID = "luna_visuals";
-    private static final ResourceLocation HUD_ID = ResourceLocation.fromNamespaceAndPath(MOD_ID, "pvp_hud");
+    private static final Identifier HUD_ID = Identifier.fromNamespaceAndPath(MOD_ID, "pvp_hud");
     private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(
-            ResourceLocation.fromNamespaceAndPath(MOD_ID, "visuals")
+            Identifier.fromNamespaceAndPath(MOD_ID, "visuals")
     );
 
     private static final KeyMapping TOGGLE_ALL = registerKey("key.luna_visuals.toggle_hud", GLFW.GLFW_KEY_F5);
@@ -94,7 +94,7 @@ public final class LunaVisualsClient implements ClientModInitializer {
     private static long lastHitColorTime;
 
     private static KeyMapping registerKey(String translationKey, int key) {
-        return KeyMappingHelper.registerKeyMapping(new KeyMapping(
+        return KeyBindingHelper.registerKeyBinding(new KeyMapping(
                 translationKey, InputConstants.Type.KEYSYM, key, CATEGORY
         ));
     }
@@ -261,7 +261,7 @@ public final class LunaVisualsClient implements ClientModInitializer {
         while (!clicks.isEmpty() && now - clicks.peekFirst() > 1000) clicks.removeFirst();
     }
 
-    private static void renderHud(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
+    private static void renderHud(GuiGraphics graphics, DeltaTracker deltaTracker) {
         Minecraft client = Minecraft.getInstance();
         if (!hudEnabled || client.player == null) return;
 
@@ -277,24 +277,24 @@ public final class LunaVisualsClient implements ClientModInitializer {
         if (itemsEnabled) renderHeldItems(graphics, client);
         if (particlesEnabled && System.currentTimeMillis() - lastDamageTime < 900) {
             String popup = String.format(Locale.ROOT, "-%.1f ♥", lastDamageAmount);
-            graphics.text(client.font, popup, (graphics.guiWidth() - client.font.width(popup)) / 2,
+            graphics.drawString(client.font, popup, (graphics.guiWidth() - client.font.width(popup)) / 2,
                     graphics.guiHeight() / 2 + 24, 0xFFFF8DB1, true);
         }
         if (keystrokesEnabled) renderKeystrokes(graphics, client);
         renderPlayerStatus(graphics, client);
     }
 
-    private static void renderWorldInfo(GuiGraphicsExtractor graphics, Minecraft client) {
+    private static void renderWorldInfo(GuiGraphics graphics, Minecraft client) {
         int x = 10 + layoutX("world"), y = 77 + layoutY("world");
         int width = layoutWidth("world", 154), height = layoutHeight("world", 47);
         drawPanel(graphics, x, y, width, height);
-        graphics.text(client.font, "WORLD / " + client.level.dimension().location().getPath(), x + 9, y + 6, 0xFFBCA8FF, false);
-        graphics.text(client.font, String.format(Locale.ROOT, "XYZ  %.1f  %.1f  %.1f", client.player.getX(), client.player.getY(), client.player.getZ()), x + 9, y + 20, 0xFFFFFFFF, false);
+        graphics.drawString(client.font, "WORLD / " + client.level.dimension().location().getPath(), x + 9, y + 6, 0xFFBCA8FF, false);
+        graphics.drawString(client.font, String.format(Locale.ROOT, "XYZ  %.1f  %.1f  %.1f", client.player.getX(), client.player.getY(), client.player.getZ()), x + 9, y + 20, 0xFFFFFFFF, false);
         String direction = client.player.getDirection().getName().toUpperCase(Locale.ROOT);
-        graphics.text(client.font, "FACING  " + direction, x + 9, y + 33, 0xFFD9DEEA, false);
+        graphics.drawString(client.font, "FACING  " + direction, x + 9, y + 33, 0xFFD9DEEA, false);
     }
 
-    private static void renderEffects(GuiGraphicsExtractor graphics, Minecraft client) {
+    private static void renderEffects(GuiGraphics graphics, Minecraft client) {
         var effects = client.player.getActiveEffects();
         if (effects.isEmpty()) return;
         int width = layoutWidth("effects", 145);
@@ -304,36 +304,41 @@ public final class LunaVisualsClient implements ClientModInitializer {
         int y = 134 + layoutY("effects");
         int panelHeight = layoutHeight("effects", 20 + count * lineHeight);
         drawPanel(graphics, x, y, width, panelHeight);
-        graphics.text(client.font, "ACTIVE EFFECTS", x + 9, y + 5, 0xFFBCA8FF, false);
+        graphics.drawString(client.font, "ACTIVE EFFECTS", x + 9, y + 5, 0xFFBCA8FF, false);
         int index = 0;
         for (var effect : effects) {
             if (index >= 6) break;
             String effectName = effect.getEffect().value().getDisplayName().getString();
             String amplifier = effect.getAmplifier() > 0 ? " " + (effect.getAmplifier() + 1) : "";
             String duration = String.format(Locale.ROOT, "%d:%02d", effect.getDuration() / 1200, (effect.getDuration() / 20) % 60);
-            graphics.text(client.font, trimToWidth(client, effectName + amplifier + "  " + duration, width - 18), x + 9, y + 18 + index * lineHeight, 0xFFFFFFFF, false);
+            graphics.drawString(client.font, trimToWidth(client, effectName + amplifier + "  " + duration, width - 18), x + 9, y + 18 + index * lineHeight, 0xFFFFFFFF, false);
             index++;
         }
     }
 
-    private static void renderGear(GuiGraphicsExtractor graphics, Minecraft client) {
+    private static void renderGear(GuiGraphics graphics, Minecraft client) {
         int width = layoutWidth("gear", 148);
         int height = layoutHeight("gear", 22 + 4 * 13);
         int x = graphics.guiWidth() - width - 10 + layoutX("gear");
         int y = 54 + layoutY("gear");
         int row = 13;
         drawPanel(graphics, x, y, width, height);
-        graphics.text(client.font, "ARMOR / DURABILITY", x + 9, y + 5, 0xFFBCA8FF, false);
+        graphics.drawString(client.font, "ARMOR / DURABILITY", x + 9, y + 5, 0xFFBCA8FF, false);
         String[] labels = {"HELMET", "CHEST", "LEGS", "BOOTS"};
-        var iterator = client.player.getArmorSlots().iterator();
-        for (int i = 0; i < labels.length && iterator.hasNext(); i++) {
-            var stack = iterator.next();
+        net.minecraft.world.entity.EquipmentSlot[] slots = {
+                net.minecraft.world.entity.EquipmentSlot.HEAD,
+                net.minecraft.world.entity.EquipmentSlot.CHEST,
+                net.minecraft.world.entity.EquipmentSlot.LEGS,
+                net.minecraft.world.entity.EquipmentSlot.FEET
+        };
+        for (int i = 0; i < labels.length; i++) {
+            var stack = client.player.getItemBySlot(slots[i]);
             String value = stack.isEmpty() ? "—" : Math.max(0, stack.getMaxDamage() - stack.getDamageValue()) + "/" + stack.getMaxDamage();
-            graphics.text(client.font, labels[i] + "  " + value, x + 9, y + 18 + i * row, stack.isEmpty() ? 0xFF858A9B : 0xFFFFFFFF, false);
+            graphics.drawString(client.font, labels[i] + "  " + value, x + 9, y + 18 + i * row, stack.isEmpty() ? 0xFF858A9B : 0xFFFFFFFF, false);
         }
     }
 
-    private static void renderHeldItems(GuiGraphicsExtractor graphics, Minecraft client) {
+    private static void renderHeldItems(GuiGraphics graphics, Minecraft client) {
         int width = layoutWidth("items", 210);
         int height = layoutHeight("items", 26);
         int x = (graphics.guiWidth() - width) / 2 + layoutX("items");
@@ -341,18 +346,18 @@ public final class LunaVisualsClient implements ClientModInitializer {
         drawPanel(graphics, x, y, width, height);
         String main = client.player.getMainHandItem().isEmpty() ? "Empty" : trimToWidth(client, client.player.getMainHandItem().getHoverName().getString(), 70);
         String off = client.player.getOffhandItem().isEmpty() ? "Empty" : trimToWidth(client, client.player.getOffhandItem().getHoverName().getString(), 70);
-        graphics.text(client.font, "MAIN  " + main, x + 8, y + 5, 0xFFFFFFFF, false);
-        graphics.text(client.font, "OFF  " + off, x + 8, y + 16, 0xFFD9DEEA, false);
+        graphics.drawString(client.font, "MAIN  " + main, x + 8, y + 5, 0xFFFFFFFF, false);
+        graphics.drawString(client.font, "OFF  " + off, x + 8, y + 16, 0xFFD9DEEA, false);
     }
 
-    private static void renderPerformance(GuiGraphicsExtractor graphics, Minecraft client) {
+    private static void renderPerformance(GuiGraphics graphics, Minecraft client) {
         int width = 142;
         width = layoutWidth("stats", width);
         int height = layoutHeight("stats", 24);
         int x = (graphics.guiWidth() - width) / 2 + layoutX("stats");
         int y = 9 + layoutY("stats");
         drawPanel(graphics, x, y, width, height);
-        graphics.text(client.font, "FPS  " + client.getFps(), x + 10, y + height / 2 - 4, 0xFFFFFFFF, false);
+        graphics.drawString(client.font, "FPS  " + client.getFps(), x + 10, y + height / 2 - 4, 0xFFFFFFFF, false);
 
         String ping = "SINGLEPLAYER";
         if (client.getConnection() != null && client.player != null) {
@@ -360,10 +365,10 @@ public final class LunaVisualsClient implements ClientModInitializer {
             if (info != null) ping = "PING  " + info.getLatency() + " ms";
         }
         int pingX = x + width - 10 - client.font.width(ping);
-        graphics.text(client.font, ping, pingX, y + height / 2 - 4, accentColor(), false);
+        graphics.drawString(client.font, ping, pingX, y + height / 2 - 4, accentColor(), false);
     }
 
-    private static void renderTarget(GuiGraphicsExtractor graphics, Minecraft client) {
+    private static void renderTarget(GuiGraphics graphics, Minecraft client) {
         if (!(client.hitResult instanceof EntityHitResult hit)
                 || !(hit.getEntity() instanceof LivingEntity target)
                 || target == client.player
@@ -376,12 +381,12 @@ public final class LunaVisualsClient implements ClientModInitializer {
         drawPanel(graphics, x, y, width, height);
 
         String name = trimToWidth(client, target.getDisplayName().getString(), width - 18);
-        graphics.text(client.font, "TARGET / VISIBLE", x + 9, y + 6, 0xFFBCA8FF, false);
-        graphics.text(client.font, name, x + 9, y + 19, 0xFFFFFFFF, false);
+        graphics.drawString(client.font, "TARGET / VISIBLE", x + 9, y + 6, 0xFFBCA8FF, false);
+        graphics.drawString(client.font, name, x + 9, y + 19, 0xFFFFFFFF, false);
 
         double distance = client.player.distanceTo(target);
         String info = String.format(Locale.ROOT, "%.1fm   ARMOR %d", distance, target.getArmorValue());
-        graphics.text(client.font, info, x + 9, y + 32, 0xFFD9DEEA, false);
+        graphics.drawString(client.font, info, x + 9, y + 32, 0xFFD9DEEA, false);
 
         float maxHealth = Math.max(1.0F, target.getMaxHealth());
         float healthRatio = Math.max(0.0F, Math.min(1.0F, target.getHealth() / maxHealth));
@@ -392,7 +397,7 @@ public final class LunaVisualsClient implements ClientModInitializer {
         graphics.fill(barLeft, barTop, barLeft + Math.round(barWidth * healthRatio), barTop + 4, 0xFFFF607B);
     }
 
-    private static void renderKeystrokes(GuiGraphicsExtractor graphics, Minecraft client) {
+    private static void renderKeystrokes(GuiGraphics graphics, Minecraft client) {
         int cell = Math.max(14, 20 + (layoutWidth("keys", 87) - 87 + layoutHeight("keys", 66) - 66) / 8);
         int x = 11 + layoutX("keys");
         int y = graphics.guiHeight() - 78 + layoutY("keys");
@@ -407,26 +412,26 @@ public final class LunaVisualsClient implements ClientModInitializer {
         drawKey(graphics, client, "RMB " + RIGHT_CLICKS.size(), wasRightDown, x + 45, mouseY, 42, cell);
     }
 
-    private static void drawKey(GuiGraphicsExtractor graphics, Minecraft client, String label,
+    private static void drawKey(GuiGraphics graphics, Minecraft client, String label,
                                 boolean pressed, int x, int y, int width, int height) {
         graphics.fill(x, y, x + width, y + height, pressed ? 0xE66F58C8 : 0xD9161B2A);
-        graphics.outline(x, y, width, height, pressed ? 0xFFBDA7FF : 0x665D6785);
+        graphics.renderOutline(x, y, width, height, pressed ? 0xFFBDA7FF : 0x665D6785);
         int textWidth = client.font.width(label);
-        graphics.text(client.font, label, x + (width - textWidth) / 2, y + 6,
+        graphics.drawString(client.font, label, x + (width - textWidth) / 2, y + 6,
                 pressed ? 0xFFFFFFFF : 0xFFD9DEEA, false);
     }
 
-    private static void renderPlayerStatus(GuiGraphicsExtractor graphics, Minecraft client) {
+    private static void renderPlayerStatus(GuiGraphics graphics, Minecraft client) {
         int width = layoutWidth("status", 114);
         int height = layoutHeight("status", 37);
         int x = graphics.guiWidth() - width - 11 + layoutX("status");
         int y = graphics.guiHeight() - height - 11 + layoutY("status");
         drawPanel(graphics, x, y, width, height);
-        graphics.text(client.font, "HP  " + Math.round(client.player.getHealth()), x + 9, y + 7, 0xFFFF8092, false);
-        graphics.text(client.font, "ARMOR  " + client.player.getArmorValue(), x + 9, y + 21, 0xFFBCA8FF, false);
+        graphics.drawString(client.font, "HP  " + Math.round(client.player.getHealth()), x + 9, y + 7, 0xFFFF8092, false);
+        graphics.drawString(client.font, "ARMOR  " + client.player.getArmorValue(), x + 9, y + 21, 0xFFBCA8FF, false);
     }
 
-    private static void drawPanel(GuiGraphicsExtractor graphics, int x, int y, int width, int height) {
+    private static void drawPanel(GuiGraphics graphics, int x, int y, int width, int height) {
         graphics.fill(x, y, x + width, y + height, 0xD9161B2A);
         graphics.fill(x, y, x + 2, y + height, accentColor());
         graphics.fill(x + 2, y, x + width, y + 1, (accentColor() & 0x00FFFFFF) | 0x66000000);

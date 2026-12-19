@@ -1,7 +1,7 @@
 package com.lunavisuals.client;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
@@ -27,7 +27,7 @@ public final class LunaClickGuiScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         int w = g.guiWidth(), h = g.guiHeight();
         g.fill(0, 0, w, h, 0x99070A12);
         if (layoutEditMode) {
@@ -36,17 +36,17 @@ public final class LunaClickGuiScreen extends Screen {
         }
         int left = (w - PANEL_W) / 2, top = (h - PANEL_H) / 2;
         g.fill(left, top, left + PANEL_W, top + PANEL_H, 0xF20E1220);
-        g.outline(left, top, PANEL_W, PANEL_H, 0xFF765BE8);
+        g.renderOutline(left, top, PANEL_W, PANEL_H, 0xFF765BE8);
         g.fill(left, top, left + SIDEBAR_W, top + PANEL_H, 0xFF111625);
         g.fill(left + SIDEBAR_W, top + 48, left + PANEL_W, top + 49, 0xFF282E40);
         g.fill(left, top, left + 3, top + PANEL_H, 0xFF9D78FF);
 
-        g.text(font, "LUNA  VISUALS", left + 18, top + 15, 0xFFFFFFFF, false);
-        g.text(font, "CLICK GUI  /  CLIENT MODULES", left + SIDEBAR_W + 20, top + 18, 0xFFB8A5FF, false);
+        g.drawString(font, "LUNA  VISUALS", left + 18, top + 15, 0xFFFFFFFF, false);
+        g.drawString(font, "CLICK GUI  /  CLIENT MODULES", left + SIDEBAR_W + 20, top + 18, 0xFFB8A5FF, false);
         g.fill(left + PANEL_W - 112, top + 10, left + PANEL_W - 14, top + 36, 0xFF29233E);
-        g.outline(left + PANEL_W - 112, top + 10, 98, 26, 0xFF765BE8);
-        g.text(font, "EDIT HUD", left + PANEL_W - 94, top + 19, 0xFFFFFFFF, false);
-        g.text(font, "RIGHT CONTROL  ·  CLOSE WITH ESC", left + SIDEBAR_W + 20, top + PANEL_H - 22, 0xFF777F94, false);
+        g.renderOutline(left + PANEL_W - 112, top + 10, 98, 26, 0xFF765BE8);
+        g.drawString(font, "EDIT HUD", left + PANEL_W - 94, top + 19, 0xFFFFFFFF, false);
+        g.drawString(font, "RIGHT CONTROL  ·  CLOSE WITH ESC", left + SIDEBAR_W + 20, top + PANEL_H - 22, 0xFF777F94, false);
 
         for (int i = 0; i < CATEGORIES.size(); i++) {
             int y = top + 63 + i * 37;
@@ -55,7 +55,7 @@ public final class LunaClickGuiScreen extends Screen {
                 g.fill(left + 10, y - 5, left + SIDEBAR_W - 10, y + 22, 0xFF27233E);
                 g.fill(left + 10, y - 5, left + 12, y + 22, 0xFFB29AFF);
             }
-            g.text(font, CATEGORIES.get(i), left + 22, y + 3, active ? 0xFFFFFFFF : 0xFF9AA2B5, false);
+            g.drawString(font, CATEGORIES.get(i), left + 22, y + 3, active ? 0xFFFFFFFF : 0xFF9AA2B5, false);
         }
 
         List<String> ids = modulesFor(selectedCategory);
@@ -71,9 +71,9 @@ public final class LunaClickGuiScreen extends Screen {
             int y = top + 64 + row * 66;
             boolean on = LunaVisualsClient.moduleEnabled(id);
             g.fill(x, y, x + cardW, y + 56, 0xFF171D2C);
-            g.outline(x, y, cardW, 56, on ? 0xFF5C4C86 : 0xFF30374A);
-            g.text(font, id.equals("theme") ? "Theme · " + LunaVisualsClient.paletteName() : moduleName(id), x + 12, y + 10, 0xFFFFFFFF, false);
-            g.text(font, moduleHint(id), x + 12, y + 29, 0xFF929BAF, false);
+            g.renderOutline(x, y, cardW, 56, on ? 0xFF5C4C86 : 0xFF30374A);
+            g.drawString(font, id.equals("theme") ? "Theme · " + LunaVisualsClient.paletteName() : moduleName(id), x + 12, y + 10, 0xFFFFFFFF, false);
+            g.drawString(font, moduleHint(id), x + 12, y + 29, 0xFF929BAF, false);
             int sx = x + cardW - 43, sy = y + 18;
             g.fill(sx, sy, sx + 30, sy + 16, on ? 0xFF9877F5 : 0xFF343A4A);
             g.fill(on ? sx + 16 : sx + 2, sy + 2, on ? sx + 28 : sx + 14, sy + 14, 0xFFFFFFFF);
@@ -122,14 +122,14 @@ public final class LunaClickGuiScreen extends Screen {
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
-    private void renderLayoutEditor(GuiGraphicsExtractor g, int w, int h) {
+    private void renderLayoutEditor(GuiGraphics g, int w, int h) {
         g.fill(0, 0, w, h, 0x72070A12);
-        g.text(font, "HUD LAYOUT EDITOR", 18, 18, 0xFFFFFFFF, false);
-        g.text(font, "Drag widgets to move · drag the lower-right handle to resize · Esc returns", 18, 34, 0xFFD3C9F6, false);
+        g.drawString(font, "HUD LAYOUT EDITOR", 18, 18, 0xFFFFFFFF, false);
+        g.drawString(font, "Drag widgets to move · drag the lower-right handle to resize · Esc returns", 18, 34, 0xFFD3C9F6, false);
         for (Box box : layoutBoxes()) {
             g.fill(box.x, box.y, box.x + box.w, box.y + box.h, 0xB91A1F2E);
-            g.outline(box.x, box.y, box.w, box.h, 0xFF9C7BFF);
-            g.text(font, box.label, box.x + 7, box.y + 7, 0xFFFFFFFF, false);
+            g.renderOutline(box.x, box.y, box.w, box.h, 0xFF9C7BFF);
+            g.drawString(font, box.label, box.x + 7, box.y + 7, 0xFFFFFFFF, false);
             g.fill(box.x + box.w - 11, box.y + box.h - 11, box.x + box.w, box.y + box.h, 0xFFFF8BAA);
         }
     }
