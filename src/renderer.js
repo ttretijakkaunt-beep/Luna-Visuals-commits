@@ -92,7 +92,9 @@ const restorePlayButton = () => {
   playButton.innerHTML = '<span>▶</span> Запустить Minecraft <i>→</i>';
 };
 window.luna?.onGameProgress(payload => {
-  document.getElementById('home-download-status').textContent = payload.message;
+  document.getElementById('home-download-status').textContent = payload.stage === 'error'
+    ? 'Не удалось запустить игру. Попробуйте ещё раз.'
+    : payload.message;
   if (payload.stage === 'started' || payload.stage === 'error') restorePlayButton();
 });
 playButton.addEventListener('click', async () => {
@@ -100,12 +102,12 @@ playButton.addEventListener('click', async () => {
   playButton.textContent = 'Подготавливаем Minecraft…';
   document.getElementById('home-download-status').textContent = 'Подготовка локальной legacy-сессии…';
   try {
-    const result = await window.luna.launchMinecraft({ versionId: selectedLaunchVersion(), nickname: getNick() });
+    const result = await window.luna.launchMinecraft({ versionId: 'luna-visuals-1.21.11', nickname: getNick() });
     if (!result?.ok) throw new Error('Не удалось запустить игру.');
     document.getElementById('home-download-status').textContent = `Minecraft ${result.version} запускается`;
     restorePlayButton();
   } catch (error) {
-    document.getElementById('home-download-status').textContent = error.message || 'Ошибка запуска Minecraft';
+    document.getElementById('home-download-status').textContent = 'Не удалось запустить игру. Попробуйте ещё раз.';
     restorePlayButton();
   }
 });

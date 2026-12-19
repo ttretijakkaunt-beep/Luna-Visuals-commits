@@ -40,7 +40,7 @@ function offlineAccount(nickname = 'LunaPlayer') {
 }
 
 ipcMain.handle('game:launch', async (event, options = {}) => {
-  const versionId = typeof options === 'string' ? options : options?.versionId;
+  const versionId = 'luna-visuals-1.21.11';
   const nickname = options && typeof options === 'object' ? options.nickname : 'LunaPlayer';
   return launchMinecraft({ app, sender: event.sender, versionId, account: offlineAccount(nickname) });
 });
