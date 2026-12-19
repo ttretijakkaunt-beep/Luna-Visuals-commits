@@ -262,26 +262,29 @@ async function ensureBundledFabricProfile(gameDir) {
   const bundledLibraries = [
     path.join(process.resourcesPath || '', 'fabric-libraries'),
     path.resolve(__dirname, '..', 'build-assets', 'fabric-libraries')
-  ].find(directory => fs.existsSync(directory));
-  if (!bundledLibraries) throw new Error('В комплекте лаунчера отсутствуют библиотеки Fabric. Переустанови Luna Visuals Client.');
+  ].find(directory => fs.existsSync(directory)) || '';
 
   const librariesRoot = path.join(gameDir, 'libraries');
   for (const library of profile.libraries) {
-    const artifact = library.downloads?.artifact;
+    const artifact = library.downloads?.artifact || inferMavenArtifact(library);
     if (!artifact?.path) continue;
-    const bundled = safeJoin(bundledLibraries, artifact.path);
     const installed = safeJoin(librariesRoot, artifact.path);
-    if (!fs.existsSync(bundled)) throw new Error(`Отсутствует встроенная библиотека Fabric: ${artifact.path}`);
+    const bundled = bundledLibraries ? safeJoin(bundledLibraries, artifact.path) : '';
     const expectedHash = artifact.sha1;
-    const isCurrent = fs.existsSync(installed)
+    const installedIsCurrent = fs.existsSync(installed)
       && (!expectedHash || await sha1(installed) === expectedHash);
-    if (!isCurrent) {
-      await fs.promises.mkdir(path.dirname(installed), { recursive: true });
+    if (installedIsCurrent) continue;
+    await fs.promises.mkdir(path.dirname(installed), { recursive: true });
+    if (bundled && fs.existsSync(bundled)) {
       await fs.promises.copyFile(bundled, installed);
-      if (expectedHash && await sha1(installed) !== expectedHash) {
-        await fs.promises.rm(installed, { force: true });
-        throw new Error(`Контрольная сумма библиотеки Fabric не совпала: ${artifact.path}`);
-      }
+    } else if (artifact.url) {
+      await download(artifact.url, installed, expectedHash);
+    } else {
+      throw new Error(`Не удалось восстановить библиотеку Fabric: ${artifact.path}`);
+    }
+    if (expectedHash && await sha1(installed) !== expectedHash) {
+      await fs.promises.rm(installed, { force: true });
+      throw new Error(`Контрольная сумма библиотеки Fabric не совпала: ${artifact.path}`);
     }
   }
 

@@ -94,35 +94,50 @@ function safeBundlePath(relative) {
   return target;
 }
 
+function fabricArtifact(library) {
+  if (library.downloads?.artifact?.path && library.downloads?.artifact?.url) return library.downloads.artifact;
+  if (typeof library.name !== 'string') return null;
+  const match = library.name.match(/^([^:]+):([^:]+):([^:]+)(?::([^@]+))?(?:@(.+))?$/);
+  if (!match) return null;
+  const [, group, artifact, version, classifier, extension = 'jar'] = match;
+  const fileName = `${artifact}-${version}${classifier ? `-${classifier}` : ''}.${extension}`;
+  const relative = `${group.replaceAll('.', '/')}/${artifact}/${version}/${fileName}`;
+  const base = library.url || 'https://libraries.minecraft.net/';
+  return { path: relative, url: new URL(relative, base.endsWith('/') ? base : `${base}/`).href };
+}
+
 async function ensureFabricProfile() {
   const profile = JSON.parse((await request(fabricProfileUrl)).toString('utf8'));
   if (!profile?.id || !Array.isArray(profile.libraries) || !profile.mainClass) {
     throw new Error('Fabric Meta returned an incomplete 1.21.11 profile');
   }
   profile.inheritsFrom = gameVersion;
-  await fs.promises.writeFile(path.join(bundleDir, 'fabric-profile.json'), JSON.stringify(profile, null, 2));
   for (const library of profile.libraries) {
-    const artifact = library.downloads?.artifact;
+    const artifact = fabricArtifact(library);
     if (!artifact?.path || !artifact.url) continue;
     const target = safeBundlePath(artifact.path);
     let valid = false;
     try {
       valid = fs.existsSync(target) && (!artifact.sha1 || crypto.createHash('sha1').update(await fs.promises.readFile(target)).digest('hex') === artifact.sha1);
     } catch {}
-    if (valid) continue;
-    const temporary = `${target}.download`;
-    await fs.promises.rm(temporary, { force: true });
-    await fetchToFile(artifact.url, temporary);
-    if (artifact.sha1) {
-      const actual = crypto.createHash('sha1').update(await fs.promises.readFile(temporary)).digest('hex');
-      if (actual !== artifact.sha1) {
+    if (!valid) {
+      const temporary = `${target}.download`;
+      await fs.promises.rm(temporary, { force: true });
+      await fetchToFile(artifact.url, temporary);
+      const bytes = await fs.promises.readFile(temporary);
+      const actual = crypto.createHash('sha1').update(bytes).digest('hex');
+      if (artifact.sha1 && actual !== artifact.sha1) {
         await fs.promises.rm(temporary, { force: true });
         throw new Error(`Fabric library checksum mismatch: ${artifact.path}`);
       }
+      await fs.promises.rm(target, { force: true });
+      await fs.promises.rename(temporary, target);
+      artifact.sha1 = actual;
+      artifact.size = bytes.length;
     }
-    await fs.promises.rm(target, { force: true });
-    await fs.promises.rename(temporary, target);
+    library.downloads = { ...(library.downloads || {}), artifact };
   }
+  await fs.promises.writeFile(path.join(bundleDir, 'fabric-profile.json'), JSON.stringify(profile, null, 2));
 }
 
 async function main() {
@@ -146,7 +161,12 @@ async function main() {
     type: 'api'
   });
   await ensureFabricProfile();
-  console.log('Bundled and validated Luna Visuals, Fabric API, and the Fabric 1.21.11 profile/runtime.');
+  const fabricLibrariesDir = path.join(bundleDir, 'fabric-libraries');
+  const libraryFiles = await fs.promises.readdir(fabricLibrariesDir, { recursive: true }).catch(() => []);
+  if (!libraryFiles.some(file => String(file).endsWith('.jar'))) {
+    throw new Error('Fabric runtime profile contains no staged libraries');
+  }
+  console.log(`Bundled and validated Luna Visuals, Fabric API, Fabric profile, and ${libraryFiles.filter(file => String(file).endsWith('.jar')).length} Fabric libraries.`);
 }
 
 main().catch(error => {
