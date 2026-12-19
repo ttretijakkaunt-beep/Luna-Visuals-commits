@@ -6,7 +6,8 @@
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "dist:win": "electron-builder --win nsis"
+    "build": "electron-builder --win nsis",
+    "dist:win": "npm run build"
   },
   "devDependencies": {
     "electron": "^37.2.6",

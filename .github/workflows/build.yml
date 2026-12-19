@@ -1,0 +1,59 @@
+name: Build Windows installer
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+jobs:
+  windows-installer:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build NSIS installer
+        run: npm run build
+
+      - name: Publish installer to GitHub Releases
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          SOURCE_SHA: ${{ github.sha }}
+        run: |
+          $package = Get-Content package.json -Raw | ConvertFrom-Json
+          $version = $package.version
+          $tag = "v$version"
+          $installer = Get-ChildItem -Path release -Filter "Luna-Visuals-Client-Setup-$version.exe" | Select-Object -First 1
+          if (-not $installer) {
+            throw "Installer not found: release/Luna-Visuals-Client-Setup-$version.exe"
+          }
+
+          gh release view $tag --repo $env:GH_REPO *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag $installer.FullName --repo $env:GH_REPO --clobber
+          } else {
+            gh release create $tag $installer.FullName --repo $env:GH_REPO --title "Luna Visuals Client $version" --notes "Windows installer built from commit $env:SOURCE_SHA." --target $env:SOURCE_SHA
+          }
+          if ($LASTEXITCODE -ne 0) {
+            throw "GitHub Release publication failed (gh exit code $LASTEXITCODE)."
+          }
+
+          $downloadUrl = "https://github.com/$env:GH_REPO/releases/download/$tag/$($installer.Name)"
+          "## Release installer" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          "Version: **$version**" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          "Direct download: [$($installer.Name)]($downloadUrl)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
