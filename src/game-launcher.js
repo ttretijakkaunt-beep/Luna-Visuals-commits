@@ -216,9 +216,13 @@ async function ensureBundledFabricApi(gameDir) {
   const libraryPath = path.join(
     gameDir, 'libraries', 'net', 'fabricmc', 'fabric-api', 'fabric-api', FABRIC_API_VERSION, fileName
   );
+  const modsDir = path.join(gameDir, 'mods');
+  const modPath = path.join(modsDir, fileName);
   const candidates = [
     path.join(process.resourcesPath || '', 'fabric-api.jar'),
-    path.resolve(__dirname, '..', 'build-assets', 'fabric-api.jar')
+    path.resolve(__dirname, '..', 'build-assets', 'fabric-api.jar'),
+    libraryPath,
+    modPath
   ];
   const valid = file => {
     const archive = new AdmZip(file);
@@ -227,19 +231,26 @@ async function ensureBundledFabricApi(gameDir) {
     const metadata = JSON.parse(entry.getData().toString('utf8'));
     return metadata.id === 'fabric-api' && metadata.version === FABRIC_API_VERSION;
   };
-  await fs.promises.mkdir(path.dirname(libraryPath), { recursive: true });
-  if (fs.existsSync(libraryPath)) {
-    try { if (valid(libraryPath)) return libraryPath; } catch {}
-  }
+  let source = '';
   for (const candidate of candidates) {
     if (!fs.existsSync(candidate)) continue;
-    try {
-      if (!valid(candidate)) continue;
-      await fs.promises.copyFile(candidate, libraryPath);
-      return libraryPath;
-    } catch {}
+    try { if (valid(candidate)) { source = candidate; break; } } catch {}
   }
-  throw new Error('В комплекте лаунчера отсутствует или повреждён Fabric API. Переустанови или обнови Luna Visuals Client.');
+  if (!source) throw new Error('В комплекте лаунчера отсутствует или повреждён Fabric API. Переустанови или обнови Luna Visuals Client.');
+
+  await fs.promises.mkdir(path.dirname(libraryPath), { recursive: true });
+  await fs.promises.mkdir(modsDir, { recursive: true });
+  for (const target of [libraryPath, modPath]) {
+    let current = false;
+    if (fs.existsSync(target)) { try { current = valid(target); } catch {} }
+    if (!current && path.resolve(target) !== path.resolve(source)) await fs.promises.copyFile(source, target);
+  }
+  for (const entry of await fs.promises.readdir(modsDir, { withFileTypes: true })) {
+    if (entry.isFile() && /^fabric-api-.*\.jar$/i.test(entry.name) && entry.name !== fileName) {
+      await fs.promises.rm(path.join(modsDir, entry.name), { force: true });
+    }
+  }
+  return modPath;
 }
 
 async function ensureBundledFabricProfile(gameDir) {
@@ -288,14 +299,6 @@ async function ensureBundledFabricProfile(gameDir) {
     }
   }
 
-  const apiLibrary = {
-    name: `net.fabricmc.fabric-api:fabric-api:${FABRIC_API_VERSION}`,
-    url: 'https://maven.fabricmc.net/'
-  };
-  profile.libraries = [
-    ...profile.libraries.filter(library => !library.name?.startsWith('net.fabricmc.fabric-api:fabric-api:')),
-    apiLibrary
-  ];
   await ensureBundledFabricApi(gameDir);
   await fs.promises.writeFile(profilePath, JSON.stringify(profile, null, 2));
   return profile.id;
