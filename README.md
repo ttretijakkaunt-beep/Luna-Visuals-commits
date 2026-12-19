@@ -19,6 +19,7 @@ Build a Windows installer with `npm run dist:win` (`release/`).
 - Mojang release list and vanilla client downloads; libraries, assets and natives are resolved during game launch.
 - Loader selector for Vanilla, Fabric, Forge and OptiFine.
 - Fabric loader profile installation from Fabric Meta; Forge client installation through the official Forge installer; OptiFine build discovery/download attempt and official installer launch.
+- The `Luna Visuals (1.21.11)` Play profile is first and selected by default. It installs/repairs Fabric, attaches Fabric API, and verifies/updates the Luna Visuals mod JAR automatically before launch. Other versions and Vanilla/Fabric/Forge/OptiFine choices remain available.
 - Installed modded profiles are selectable independently for Play.
 - Minecraft version profiles are stored under Electron's user-data directory in `Luna Visuals Client/.minecraft`.
 - Suitable Java is required (Java 21 for recent 1.21.x releases; other releases use the version's required major runtime).

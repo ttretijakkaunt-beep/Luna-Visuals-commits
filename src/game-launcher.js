@@ -4,10 +4,13 @@ const path = require('node:path');
 const { spawn, execFile } = require('node:child_process');
 const { promisify } = require('node:util');
 const loaderManager = require('./loader-manager');
-const LUNA_MOD_VERSION = '0.1.0';
+const packageInfo = require('../package.json');
+const AdmZip = require('adm-zip');
+const LUNA_MOD_VERSION = packageInfo.fabricModVersion;
 const LUNA_MOD_MC_VERSION = '1.21.11';
+const LUNA_PROFILE_ID = 'luna-visuals-1.21.11';
 const FABRIC_API_VERSION = '0.141.7+1.21.11';
-const RELEASE_ASSET_BASE = `https://github.com/ttretijakkaunt-beep/Luna-Visuals-commits/releases/download/v${LUNA_MOD_VERSION}`;
+const RELEASE_ASSET_BASE = `https://github.com/ttretijakkaunt-beep/Luna-Visuals-commits/releases/download/v${packageInfo.version}`;
 const execFileAsync = promisify(execFile);
 
 const MANIFEST_URL = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json';
@@ -150,24 +153,108 @@ async function findJava(gameDir, majorVersion) {
 }
 function emit(sender, payload) { if (sender && !sender.isDestroyed()) sender.send('game:progress', payload); }
 
+function readLunaModInfo(file) {
+  const archive = new AdmZip(file);
+  const entry = archive.getEntry('fabric.mod.json');
+  if (!entry) throw new Error('В JAR отсутствует fabric.mod.json.');
+  const metadata = JSON.parse(entry.getData().toString('utf8'));
+  if (metadata.id !== 'luna_visuals') throw new Error('JAR не является модом Luna Visuals.');
+  if (metadata.version !== LUNA_MOD_VERSION) {
+    throw new Error(`Версия мода в JAR (${metadata.version}) не совпадает с ожидаемой (${LUNA_MOD_VERSION}).`);
+  }
+  if (metadata.depends?.minecraft !== '~1.21.11') {
+    throw new Error(`Мод в JAR предназначен для Minecraft ${metadata.depends?.minecraft || 'неизвестной версии'}, ожидается 1.21.11.`);
+  }
+  return metadata;
+}
+
+async function installLunaMod(gameDir) {
+  const fileName = `luna-visuals-fabric-${LUNA_MOD_VERSION}.jar`;
+  const expectedPath = path.join(gameDir, 'mods', fileName);
+  const localPath = path.resolve(__dirname, '..', 'fabric-mod', 'build', 'libs', fileName);
+  const bundledPath = path.join(process.resourcesPath || '', 'luna-visuals-fabric.jar');
+  await fs.promises.mkdir(path.dirname(expectedPath), { recursive: true });
+
+  let localJar = '';
+  for (const candidate of [bundledPath, localPath]) {
+    if (!candidate || !fs.existsSync(candidate)) continue;
+    try { readLunaModInfo(candidate); localJar = candidate; break; } catch {}
+  }
+
+  let cachedJarValid = false;
+  if (fs.existsSync(expectedPath)) {
+    try { readLunaModInfo(expectedPath); cachedJarValid = true; } catch {}
+  }
+
+  const stagingPath = `${expectedPath}.download`;
+  await fs.promises.rm(stagingPath, { force: true });
+  try {
+    if (localJar) {
+      await fs.promises.copyFile(localJar, stagingPath);
+    } else {
+      await download(`${RELEASE_ASSET_BASE}/${fileName}`, stagingPath);
+    }
+    readLunaModInfo(stagingPath);
+    await fs.promises.rm(expectedPath, { force: true });
+    await fs.promises.rename(stagingPath, expectedPath);
+    for (const entry of await fs.promises.readdir(path.dirname(expectedPath), { withFileTypes: true })) {
+      if (entry.isFile() && /^luna-visuals-fabric-.*\.jar$/i.test(entry.name) && entry.name !== fileName) {
+        await fs.promises.rm(path.join(path.dirname(expectedPath), entry.name), { force: true });
+      }
+    }
+    return expectedPath;
+  } catch (error) {
+    await fs.promises.rm(stagingPath, { force: true }).catch(() => {});
+    if (cachedJarValid && !localJar) return expectedPath;
+    throw new Error(`Не удалось установить или проверить JAR Luna Visuals: ${error.message}`);
+  }
+}
+
+async function findLunaFabricProfile(gameDir) {
+  const versionsDir = path.join(gameDir, 'versions');
+  for (const entry of await fs.promises.readdir(versionsDir, { withFileTypes: true }).catch(() => [])) {
+    if (!entry.isDirectory()) continue;
+    const profilePath = path.join(versionsDir, entry.name, `${entry.name}.json`);
+    try {
+      const profile = JSON.parse(await fs.promises.readFile(profilePath, 'utf8'));
+      if (profile.inheritsFrom === LUNA_MOD_MC_VERSION && /fabric/i.test(`${profile.id || ''} ${profile.mainClass || ''}`)) {
+        return { id: profile.id || entry.name, profilePath, profile };
+      }
+    } catch {}
+  }
+  return null;
+}
+
 async function prepareLunaVisuals(gameDir, sender) {
-  emit(sender, { stage: 'visuals', message: 'Устанавливаем Fabric и визуальные модули Luna…' });
-  const candidates = await loaderManager.listFabricVersions(LUNA_MOD_MC_VERSION);
-  const selected = candidates.find(item => item.stable) || candidates[0];
-  if (!selected) throw new Error(`Для Minecraft ${LUNA_MOD_MC_VERSION} пока нет совместимой версии Fabric.`);
-  const profile = await loaderManager.installFabric(LUNA_MOD_MC_VERSION, selected.id, gameDir);
-  const modsDir = path.join(gameDir, 'mods');
-  const modPath = path.join(modsDir, `luna-visuals-fabric-${LUNA_MOD_VERSION}.jar`);
-  await download(`${RELEASE_ASSET_BASE}/luna-visuals-fabric-${LUNA_MOD_VERSION}.jar`, modPath);
-  const apiLibrary = {
-    name: `net.fabricmc.fabric-api:fabric-api:${FABRIC_API_VERSION}`,
-    url: 'https://maven.fabricmc.net/'
-  };
-  const profilePath = path.join(gameDir, 'versions', profile.id, `${profile.id}.json`);
-  const installedProfile = JSON.parse(await fs.promises.readFile(profilePath, 'utf8'));
-  installedProfile.libraries = [...(installedProfile.libraries || []).filter(lib => lib.name !== apiLibrary.name), apiLibrary];
-  await fs.promises.writeFile(profilePath, JSON.stringify(installedProfile, null, 2));
-  return profile.id;
+  emit(sender, { stage: 'visuals', message: 'Подготавливаем профиль Luna Visuals и проверяем мод…' });
+  try {
+    let profile = await findLunaFabricProfile(gameDir);
+    if (!profile) {
+      const candidates = await loaderManager.listFabricVersions(LUNA_MOD_MC_VERSION);
+      const selected = candidates.find(item => item.stable) || candidates[0];
+      if (!selected) throw new Error(`Для Minecraft ${LUNA_MOD_MC_VERSION} нет совместимой версии Fabric.`);
+      const installed = await loaderManager.installFabric(LUNA_MOD_MC_VERSION, selected.id, gameDir);
+      profile = {
+        id: installed.id,
+        profilePath: installed.profilePath,
+        profile: JSON.parse(await fs.promises.readFile(installed.profilePath, 'utf8'))
+      };
+    }
+
+    const apiLibrary = {
+      name: `net.fabricmc.fabric-api:fabric-api:${FABRIC_API_VERSION}`,
+      url: 'https://maven.fabricmc.net/'
+    };
+    profile.profile.libraries = [
+      ...(profile.profile.libraries || []).filter(library => library.name !== apiLibrary.name),
+      apiLibrary
+    ];
+    await fs.promises.writeFile(profile.profilePath, JSON.stringify(profile.profile, null, 2));
+    await installLunaMod(gameDir);
+    return profile.id;
+  } catch (error) {
+    throw new Error(`Не удалось подготовить Luna Visuals для Minecraft ${LUNA_MOD_MC_VERSION}: ${error.message} Перезапусти лаунчер с подключением к интернету и убедись, что релиз содержит JAR Luna Visuals.`);
+  }
 }
 
 async function launchMinecraft({ app, sender, versionId, account }) {
@@ -177,7 +264,7 @@ async function launchMinecraft({ app, sender, versionId, account }) {
   account.auth.userType = 'legacy';
   const manifest = await getJson(MANIFEST_URL);
   const gameDir = path.join(app.getPath('userData'), 'Luna Visuals Client', '.minecraft');
-  if (versionId === LUNA_MOD_MC_VERSION) versionId = await prepareLunaVisuals(gameDir, sender);
+  if (versionId === LUNA_PROFILE_ID) versionId = await prepareLunaVisuals(gameDir, sender);
   let profile = null;
   if (typeof versionId === 'string' && /^(?!\.{1,2}$)[A-Za-z0-9][A-Za-z0-9._+-]{0,99}$/.test(versionId)) {
     try {
@@ -225,7 +312,14 @@ async function launchMinecraft({ app, sender, versionId, account }) {
     const libraryFiles = [];
     if (artifact?.url && artifact.path) {
       const file = safeJoin(librariesRoot, artifact.path);
-      await download(artifact.url, file, artifact.sha1);
+      try {
+        await download(artifact.url, file, artifact.sha1);
+      } catch (error) {
+        if (library.name?.startsWith('net.fabricmc.fabric-api:fabric-api:')) {
+          throw new Error(`Не удалось загрузить Fabric API для Luna Visuals. Проверь подключение к интернету: ${error.message}`);
+        }
+        throw error;
+      }
       libraryFiles.push(file);
     }
     const classifierName = library.natives?.[osName()];

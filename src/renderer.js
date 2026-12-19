@@ -119,6 +119,9 @@ const progressPercent = document.getElementById('download-percent');
 const releaseCount = document.getElementById('release-count');
 const latestLabel = document.getElementById('latest-version');
 const selectedVersion = () => versionSelect.value || localStorage.getItem('luna-version') || latestVersion || '1.21.11';
+const LUNA_PROFILE_OPTION = 'luna-visuals';
+const LUNA_PROFILE_VERSION = '1.21.11';
+const LUNA_PROFILE_LAUNCH_ID = 'luna-visuals-1.21.11';
 const loaderSelect = document.getElementById('loader-select');
 const loaderVersionWrap = document.getElementById('loader-version-wrap');
 const loaderVersionSelect = document.getElementById('loader-version-select');
@@ -128,6 +131,7 @@ let installedLoaderProfiles = [];
 let availableLoaderVersions = [];
 const selectedLaunchVersion = () => {
   const selected = launchProfileSelect?.value;
+  if (selected === LUNA_PROFILE_OPTION) return LUNA_PROFILE_LAUNCH_ID;
   if (selected === 'vanilla') return selectedVersion();
   return selected || localStorage.getItem(`luna-profile-${selectedVersion()}`) || selectedVersion();
 };
@@ -146,13 +150,18 @@ async function refreshInstalledProfiles(preferredId = '') {
   catch { installedLoaderProfiles = []; }
   const minecraftVersion = selectedVersion();
   const profiles = installedLoaderProfiles.filter(profile => profile.minecraftVersion === minecraftVersion);
-  launchProfileSelect.replaceChildren(new Option(`Vanilla ${minecraftVersion}`, 'vanilla'));
-  for (const profile of profiles) {
-    const option = new Option(`${profile.loader.toUpperCase()} · ${profile.id}`, profile.id);
-    launchProfileSelect.add(option);
-  }
-  const preferred = preferredId || localStorage.getItem(`luna-profile-${minecraftVersion}`) || '';
-  launchProfileSelect.value = profiles.some(profile => profile.id === preferred) ? preferred : 'vanilla';
+  const options = [];
+  if (minecraftVersion === LUNA_PROFILE_VERSION) options.push(new Option('Luna Visuals (1.21.11)', LUNA_PROFILE_OPTION));
+  options.push(new Option(`Vanilla ${minecraftVersion}`, 'vanilla'));
+  for (const profile of profiles) options.push(new Option(`${profile.loader.toUpperCase()} · ${profile.id}`, profile.id));
+  launchProfileSelect.replaceChildren(...options);
+
+  const saved = preferredId || localStorage.getItem('luna-launch-profile') || localStorage.getItem(`luna-profile-${minecraftVersion}`) || '';
+  const savedExists = saved === LUNA_PROFILE_OPTION && minecraftVersion === LUNA_PROFILE_VERSION
+    || saved === 'vanilla'
+    || profiles.some(profile => profile.id === saved);
+  const fallback = minecraftVersion === LUNA_PROFILE_VERSION ? LUNA_PROFILE_OPTION : 'vanilla';
+  launchProfileSelect.value = savedExists ? saved : fallback;
 }
 
 async function refreshLoaderVersions() {
@@ -209,9 +218,11 @@ loaderInstallButton.addEventListener('click', async () => {
   }
 });
 launchProfileSelect.addEventListener('change', () => {
+  const selected = launchProfileSelect.value;
+  localStorage.setItem('luna-launch-profile', selected);
   const key = `luna-profile-${selectedVersion()}`;
-  if (launchProfileSelect.value === 'vanilla') localStorage.removeItem(key);
-  else if (launchProfileSelect.value) localStorage.setItem(key, launchProfileSelect.value);
+  if (selected === 'vanilla' || selected === LUNA_PROFILE_OPTION) localStorage.removeItem(key);
+  else if (selected) localStorage.setItem(key, selected);
 });
 document.getElementById('refresh-profiles').addEventListener('click', () => refreshInstalledProfiles());
 document.getElementById('open-optifine-page').addEventListener('click', () => desktopApi.loaders.openOptiFineDownloads());
@@ -257,8 +268,8 @@ async function loadVersions() {
       option.textContent = item.id;
       return option;
     }));
-    const preferred = localStorage.getItem('luna-version');
-    const initialVersion = manifestVersions.some(item => item.id === '1.21.11') ? '1.21.11' : latestVersion;
+    const preferred = localStorage.getItem('luna-launch-profile') ? localStorage.getItem('luna-version') : '';
+    const initialVersion = manifestVersions.some(item => item.id === LUNA_PROFILE_VERSION) ? LUNA_PROFILE_VERSION : latestVersion;
     const chosen = manifestVersions.some(item => item.id === preferred) ? preferred : initialVersion;
     selectVersionInUI(chosen);
     versionSelect.disabled = false;
