@@ -26,6 +26,16 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Set up Java for Fabric mod
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Build Fabric visuals mod
+        working-directory: fabric-mod
+        run: .\gradlew.bat build
+
       - name: Build NSIS installer
         shell: pwsh
         run: |
@@ -52,15 +62,19 @@ jobs:
           $version = $package.version
           $tag = "v$version"
           $installer = Get-ChildItem -Path release -Filter "Luna-Visuals-Client-Setup-$version.exe" | Select-Object -First 1
-          if (-not $installer) {
-            throw "Installer not found: release/Luna-Visuals-Client-Setup-$version.exe"
-          }
+          $modJar = Get-ChildItem -Path fabric-mod/build/libs -Filter "luna-visuals-fabric-$($package.fabricModVersion).jar" | Select-Object -First 1
+          if (-not $installer) { throw "Installer not found: release/Luna-Visuals-Client-Setup-$version.exe" }
+          if (-not $modJar) { throw "Fabric mod JAR not found in fabric-mod/build/libs" }
+          $fabricApiVersion = "0.141.7+1.21.11"
+          $fabricApiJar = Join-Path $env:RUNNER_TEMP "fabric-api-$fabricApiVersion.jar"
+          Invoke-WebRequest -Uri "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/$fabricApiVersion/fabric-api-$fabricApiVersion.jar" -OutFile $fabricApiJar
+          $assets = @($installer.FullName, $modJar.FullName, $fabricApiJar)
 
           gh release view $tag --repo $env:GH_REPO *> $null
           if ($LASTEXITCODE -eq 0) {
-            gh release upload $tag $installer.FullName --repo $env:GH_REPO --clobber
+            gh release upload $tag @assets --repo $env:GH_REPO --clobber
           } else {
-            gh release create $tag $installer.FullName --repo $env:GH_REPO --title "Luna Visuals Client $version" --notes "Windows installer built from commit $env:SOURCE_SHA." --target $env:SOURCE_SHA
+            gh release create $tag @assets --repo $env:GH_REPO --title "Luna Visuals Client $version" --notes "Windows installer and Fabric visuals mod built from commit $env:SOURCE_SHA." --target $env:SOURCE_SHA
           }
           if ($LASTEXITCODE -ne 0) {
             throw "GitHub Release publication failed (gh exit code $LASTEXITCODE)."

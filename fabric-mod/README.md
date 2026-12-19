@@ -1,6 +1,6 @@
 # Luna Visuals Fabric (Minecraft 1.21.11)
 
-Separate client-side Fabric mod prototype. It does not patch the Electron launcher; it is loaded by Minecraft after the launcher starts a Fabric profile.
+Client-side Fabric mod bundled with Luna Visuals Client. When the user presses Play for Minecraft 1.21.11, the launcher installs a compatible Fabric profile and this mod automatically, then starts the Fabric profile. Other Minecraft versions keep their selected launch behavior until compatible builds are added.
 
 ## Current prototype modules
 

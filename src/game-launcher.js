@@ -3,6 +3,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawn, execFile } = require('node:child_process');
 const { promisify } = require('node:util');
+const loaderManager = require('./loader-manager');
+const LUNA_MOD_VERSION = '0.1.0';
+const LUNA_MOD_MC_VERSION = '1.21.11';
+const FABRIC_API_VERSION = '0.141.7+1.21.11';
+const RELEASE_ASSET_BASE = `https://github.com/ttretijakkaunt-beep/Luna-Visuals-commits/releases/download/v${LUNA_MOD_VERSION}`;
 const execFileAsync = promisify(execFile);
 
 const MANIFEST_URL = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json';
@@ -145,6 +150,26 @@ async function findJava(gameDir, majorVersion) {
 }
 function emit(sender, payload) { if (sender && !sender.isDestroyed()) sender.send('game:progress', payload); }
 
+async function prepareLunaVisuals(gameDir, sender) {
+  emit(sender, { stage: 'visuals', message: 'Устанавливаем Fabric и визуальные модули Luna…' });
+  const candidates = await loaderManager.listFabricVersions(LUNA_MOD_MC_VERSION);
+  const selected = candidates.find(item => item.stable) || candidates[0];
+  if (!selected) throw new Error(`Для Minecraft ${LUNA_MOD_MC_VERSION} пока нет совместимой версии Fabric.`);
+  const profile = await loaderManager.installFabric(LUNA_MOD_MC_VERSION, selected.id, gameDir);
+  const modsDir = path.join(gameDir, 'mods');
+  const modPath = path.join(modsDir, `luna-visuals-fabric-${LUNA_MOD_VERSION}.jar`);
+  await download(`${RELEASE_ASSET_BASE}/luna-visuals-fabric-${LUNA_MOD_VERSION}.jar`, modPath);
+  const apiLibrary = {
+    name: `net.fabricmc.fabric-api:fabric-api:${FABRIC_API_VERSION}`,
+    url: 'https://maven.fabricmc.net/'
+  };
+  const profilePath = path.join(gameDir, 'versions', profile.id, `${profile.id}.json`);
+  const installedProfile = JSON.parse(await fs.promises.readFile(profilePath, 'utf8'));
+  installedProfile.libraries = [...(installedProfile.libraries || []).filter(lib => lib.name !== apiLibrary.name), apiLibrary];
+  await fs.promises.writeFile(profilePath, JSON.stringify(installedProfile, null, 2));
+  return profile.id;
+}
+
 async function launchMinecraft({ app, sender, versionId, account }) {
   if (!account?.profile?.id || !account?.profile?.name) throw new Error('Не задан локальный offline-профиль.');
   account.auth ||= {};
@@ -152,6 +177,7 @@ async function launchMinecraft({ app, sender, versionId, account }) {
   account.auth.userType = 'legacy';
   const manifest = await getJson(MANIFEST_URL);
   const gameDir = path.join(app.getPath('userData'), 'Luna Visuals Client', '.minecraft');
+  if (versionId === LUNA_MOD_MC_VERSION) versionId = await prepareLunaVisuals(gameDir, sender);
   let profile = null;
   if (typeof versionId === 'string' && /^(?!\.{1,2}$)[A-Za-z0-9][A-Za-z0-9._+-]{0,99}$/.test(versionId)) {
     try {

@@ -4,6 +4,7 @@
   "private": true,
   "description": "Luna Visuals Client launcher prototype",
   "author": "Luna Visuals",
+  "fabricModVersion": "0.1.0",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
