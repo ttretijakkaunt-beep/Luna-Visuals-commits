@@ -1,12 +1,5 @@
 {
-  "key.category.luna_visuals.visuals": "Luna Visuals",
-  "key.luna_visuals.toggle_hud": "Включить/выключить HUD Luna",
-  "key.luna_visuals.toggle_target": "Карточка цели",
-  "key.luna_visuals.toggle_keystrokes": "Клавиши и CPS",
-  "key.luna_visuals.toggle_stats": "FPS и ping",
-  "key.luna_visuals.toggle_world": "Координаты и направление",
-  "key.luna_visuals.toggle_effects": "Список активных эффектов",
-  "key.luna_visuals.toggle_gear": "Прочность брони",
-  "key.luna_visuals.toggle_items": "Названия предметов в руках",
-  "key.luna_visuals.click_gui": "Открыть Click GUI Luna"
+	"key.category.luna_visuals.main": "Luna Visuals",
+	"key.luna_visuals.open_gui": "Открыть ClickGUI",
+	"key.luna_visuals.zoom": "Зум (удерживать)"
 }

@@ -1,0 +1,46 @@
+package dev.luna.visuals.modules;
+
+import dev.luna.visuals.core.Category;
+import dev.luna.visuals.core.Module;
+import dev.luna.visuals.settings.BooleanSetting;
+import dev.luna.visuals.settings.ModeSetting;
+import dev.luna.visuals.settings.NumberSetting;
+
+public class InterfaceModule extends Module {
+	private static InterfaceModule instance;
+
+	private static final String[] NAMES = {"Violet", "Orchid", "Indigo", "Amethyst"};
+	private static final int[] MAIN = {0xFF9B5CFF, 0xFFD65CFF, 0xFF7280FF, 0xFFB794F6};
+	private static final int[] DARK = {0xFF5B21B6, 0xFF7E22CE, 0xFF3730A3, 0xFF6B46C1};
+
+	private final ModeSetting accent = add(new ModeSetting("Accent", "Violet", NAMES));
+	private final NumberSetting dim = add(new NumberSetting("Background dim", 55, 0, 90, 5));
+	private final BooleanSetting notifications = add(new BooleanSetting("Notifications", true));
+
+	public InterfaceModule() {
+		super("Interface", "Look of the ClickGUI and toasts", Category.CLIENT);
+		instance = this;
+	}
+
+	@Override
+	public boolean isTogglable() {
+		return false;
+	}
+
+	public static int accent() {
+		return instance == null ? MAIN[0] : MAIN[instance.accent.index()];
+	}
+
+	public static int accentDark() {
+		return instance == null ? DARK[0] : DARK[instance.accent.index()];
+	}
+
+	public static boolean notificationsEnabled() {
+		return instance == null || instance.notifications.isOn();
+	}
+
+	/** 0..1 */
+	public static float dimAmount() {
+		return instance == null ? 0.55f : (float) (instance.dim.get() / 100.0);
+	}
+}
