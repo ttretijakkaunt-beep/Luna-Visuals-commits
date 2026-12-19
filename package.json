@@ -5,10 +5,12 @@
   "description": "Luna Visuals Client launcher prototype",
   "author": "Luna Visuals",
   "fabricModVersion": "0.1.0",
+  "fabricApiVersion": "0.141.7+1.21.11",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "build": "electron-builder --win nsis --publish never",
+    "prepare:runtime": "node scripts/prepare-launcher-runtime.js",
+    "build": "npm run prepare:runtime && electron-builder --win nsis --publish never",
     "dist:win": "npm run build"
   },
   "devDependencies": {
@@ -24,6 +26,12 @@
     "files": [
       "src/**/*",
       "package.json"
+    ],
+    "extraResources": [
+      { "from": "build-assets/luna-visuals-fabric.jar", "to": "luna-visuals-fabric.jar" },
+      { "from": "build-assets/fabric-api.jar", "to": "fabric-api.jar" },
+      { "from": "build-assets/fabric-profile.json", "to": "fabric-profile.json" },
+      { "from": "build-assets/fabric-libraries", "to": "fabric-libraries" }
     ],
     "win": {
       "target": "nsis",
