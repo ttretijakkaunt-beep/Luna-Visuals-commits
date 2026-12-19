@@ -42,7 +42,14 @@ function offlineAccount(nickname = 'LunaPlayer') {
 ipcMain.handle('game:launch', async (event, options = {}) => {
   const versionId = 'luna-visuals-1.21.11';
   const nickname = options && typeof options === 'object' ? options.nickname : 'LunaPlayer';
-  return launchMinecraft({ app, sender: event.sender, versionId, account: offlineAccount(nickname) });
+  try {
+    return await launchMinecraft({ app, sender: event.sender, versionId, account: offlineAccount(nickname) });
+  } catch (error) {
+    const logPath = path.join(app.getPath('userData'), 'launcher.log');
+    await fs.promises.mkdir(path.dirname(logPath), { recursive: true });
+    await fs.promises.appendFile(logPath, `[${new Date().toISOString()}] ${error?.stack || error}\n`);
+    throw error;
+  }
 });
 
 function createWindow() {

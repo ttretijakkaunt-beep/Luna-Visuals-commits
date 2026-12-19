@@ -117,6 +117,8 @@ async function findJava(gameDir, majorVersion) {
   const names = process.platform === 'win32' ? ['javaw.exe', 'java.exe'] : ['java'];
   const candidates = [];
   if (process.platform === 'win32') {
+    const bundledRuntime = path.join(process.resourcesPath || '', 'java-runtime', 'bin');
+    candidates.push(path.join(bundledRuntime, 'javaw.exe'), path.join(bundledRuntime, 'java.exe'));
     candidates.push('java.exe');
     for (const name of names) {
       candidates.push(path.join(gameDir, 'runtime', name));

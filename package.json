@@ -31,7 +31,8 @@
       { "from": "build-assets/luna-visuals-fabric.jar", "to": "luna-visuals-fabric.jar" },
       { "from": "build-assets/fabric-api.jar", "to": "fabric-api.jar" },
       { "from": "build-assets/fabric-profile.json", "to": "fabric-profile.json" },
-      { "from": "build-assets/fabric-libraries", "to": "fabric-libraries" }
+      { "from": "build-assets/fabric-libraries", "to": "fabric-libraries" },
+      { "from": "build-assets/java-runtime", "to": "java-runtime" }
     ],
     "win": {
       "target": "nsis",
