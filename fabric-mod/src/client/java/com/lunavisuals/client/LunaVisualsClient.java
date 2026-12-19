@@ -245,7 +245,7 @@ public final class LunaVisualsClient implements ClientModInitializer {
     }
 
     private static void updateClickCounters(Minecraft client) {
-        long window = client.getWindow().getWindow();
+        long window = client.getWindow().handle();
         boolean leftDown = GLFW.glfwGetMouseButton(window, GLFW.GLFW_MOUSE_BUTTON_1) == GLFW.GLFW_PRESS;
         boolean rightDown = GLFW.glfwGetMouseButton(window, GLFW.GLFW_MOUSE_BUTTON_2) == GLFW.GLFW_PRESS;
         long now = System.currentTimeMillis();
@@ -288,7 +288,7 @@ public final class LunaVisualsClient implements ClientModInitializer {
         int x = 10 + layoutX("world"), y = 77 + layoutY("world");
         int width = layoutWidth("world", 154), height = layoutHeight("world", 47);
         drawPanel(graphics, x, y, width, height);
-        graphics.drawString(client.font, "WORLD / " + client.level.dimension().location().getPath(), x + 9, y + 6, 0xFFBCA8FF, false);
+        graphics.drawString(client.font, "WORLD / " + client.level.dimension().identifier().getPath(), x + 9, y + 6, 0xFFBCA8FF, false);
         graphics.drawString(client.font, String.format(Locale.ROOT, "XYZ  %.1f  %.1f  %.1f", client.player.getX(), client.player.getY(), client.player.getZ()), x + 9, y + 20, 0xFFFFFFFF, false);
         String direction = client.player.getDirection().getName().toUpperCase(Locale.ROOT);
         graphics.drawString(client.font, "FACING  " + direction, x + 9, y + 33, 0xFFD9DEEA, false);
