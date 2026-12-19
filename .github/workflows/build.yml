@@ -34,7 +34,19 @@ jobs:
 
       - name: Build Fabric visuals mod
         working-directory: fabric-mod
-        run: .\gradlew.bat build
+        shell: pwsh
+        run: |
+          $buildOutput = & .\gradlew.bat build 2>&1
+          $buildExitCode = $LASTEXITCODE
+          $buildOutput | ForEach-Object { Write-Host $_ }
+          if ($buildExitCode -ne 0) {
+            "## Fabric mod build output" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+            $buildOutput | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+            $details = ($buildOutput | Select-Object -Last 20) -join "`n"
+            $details = $details.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+            Write-Output "::error title=Fabric mod build failed::$details"
+            exit $buildExitCode
+          }
 
       - name: Build NSIS installer
         shell: pwsh
