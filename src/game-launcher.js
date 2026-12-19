@@ -95,6 +95,18 @@ function selectArgs(entries, vars) {
   }
   return result;
 }
+function inferMavenArtifact(library) {
+  const name = library.name;
+  if (typeof name !== 'string') return null;
+  const match = name.match(/^([^:]+):([^:]+):([^:]+)(?::([^@]+))?(?:@(.+))?$/);
+  if (!match) return null;
+  const [, group, artifact, version, classifier, extension = 'jar'] = match;
+  const fileName = `${artifact}-${version}${classifier ? `-${classifier}` : ''}.${extension}`;
+  const relative = `${group.replaceAll('.', '/')}/${artifact}/${version}/${fileName}`;
+  const base = library.url || 'https://libraries.minecraft.net/';
+  return { path: relative, url: new URL(relative, base.endsWith('/') ? base : `${base}/`).href };
+}
+
 async function findJava(gameDir, majorVersion) {
   const names = process.platform === 'win32' ? ['javaw.exe', 'java.exe'] : ['java'];
   const candidates = [];
@@ -134,15 +146,41 @@ async function findJava(gameDir, majorVersion) {
 function emit(sender, payload) { if (sender && !sender.isDestroyed()) sender.send('game:progress', payload); }
 
 async function launchMinecraft({ app, sender, versionId, account }) {
-  
+  if (!account?.profile?.id || !account?.profile?.name) throw new Error('Не задан локальный offline-профиль.');
+  account.auth ||= {};
+  account.auth.minecraftAccessToken = account.auth.minecraftAccessToken || '0';
+  account.auth.userType = 'legacy';
   const manifest = await getJson(MANIFEST_URL);
-  const record = manifest.versions.find(v => v.id === versionId && v.type === 'release');
-  if (!record) throw new Error('Выбрана неизвестная официальная версия Minecraft.');
-  emit(sender, { stage: 'metadata', message: 'Получаем метаданные версии…' });
-  const meta = await getJson(record.url);
   const gameDir = path.join(app.getPath('userData'), 'Luna Visuals Client', '.minecraft');
-  const versionDir = path.join(gameDir, 'versions', versionId);
-  const jarPath = path.join(versionDir, `${versionId}.jar`);
+  let profile = null;
+  if (typeof versionId === 'string' && /^(?!\.{1,2}$)[A-Za-z0-9][A-Za-z0-9._+-]{0,99}$/.test(versionId)) {
+    try {
+      profile = JSON.parse(await fs.promises.readFile(path.join(gameDir, 'versions', versionId, `${versionId}.json`), 'utf8'));
+    } catch {}
+  }
+  const baseVersionId = profile?.inheritsFrom || versionId;
+  const record = manifest.versions.find(v => v.id === baseVersionId && v.type === 'release');
+  if (!record) throw new Error('Выбрана неизвестная версия Minecraft. Сначала установи ванильную версию или загрузчик.');
+  emit(sender, { stage: 'metadata', message: profile ? `Подготавливаем ${profile.id || versionId}…` : 'Получаем метаданные версии…' });
+  const baseMeta = await getJson(record.url);
+  const meta = profile ? {
+    ...baseMeta,
+    ...profile,
+    id: profile.id || versionId,
+    downloads: baseMeta.downloads,
+    assetIndex: profile.assetIndex || baseMeta.assetIndex,
+    assets: profile.assets || baseMeta.assets,
+    javaVersion: profile.javaVersion || baseMeta.javaVersion,
+    libraries: [...(baseMeta.libraries || []), ...(profile.libraries || [])],
+    arguments: (baseMeta.arguments || profile.arguments) ? {
+      game: [...(baseMeta.arguments?.game || []), ...(profile.arguments?.game || [])],
+      jvm: [...(baseMeta.arguments?.jvm || []), ...(profile.arguments?.jvm || [])]
+    } : undefined,
+    minecraftArguments: profile.minecraftArguments || baseMeta.minecraftArguments
+  } : baseMeta;
+  if (!meta.mainClass) throw new Error('В профиле загрузчика отсутствует mainClass.');
+  const versionDir = path.join(gameDir, 'versions', baseVersionId);
+  const jarPath = path.join(versionDir, `${baseVersionId}.jar`);
   await fs.promises.mkdir(versionDir, { recursive: true });
 
   emit(sender, { stage: 'client', message: 'Проверяем клиент Minecraft…' });
@@ -157,7 +195,7 @@ async function launchMinecraft({ app, sender, versionId, account }) {
   emit(sender, { stage: 'libraries', message: `Загружаем библиотеки (0/${libraries.length})…`, total: libraries.length, done: 0 });
   let libraryDone = 0;
   await pool(libraries, 8, async (library, libraryIndex) => {
-    const artifact = library.downloads?.artifact;
+    const artifact = library.downloads?.artifact || inferMavenArtifact(library);
     const libraryFiles = [];
     if (artifact?.url && artifact.path) {
       const file = safeJoin(librariesRoot, artifact.path);
@@ -226,7 +264,7 @@ async function launchMinecraft({ app, sender, versionId, account }) {
     loggingConfigPath = safeJoin(path.join(gameDir, 'assets', 'log_configs'), loggingFile.id);
     await download(loggingFile.url, loggingConfigPath, loggingFile.sha1);
   }
-  const majorVersion = Number(meta.javaVersion?.majorVersion || (versionId.startsWith('1.21') ? 21 : versionId.startsWith('1.17') || versionId.startsWith('1.18') || versionId.startsWith('1.19') || versionId.startsWith('1.20') ? 17 : 8));
+  const majorVersion = Number(meta.javaVersion?.majorVersion || (baseVersionId.startsWith('1.21') ? 21 : baseVersionId.startsWith('1.17') || baseVersionId.startsWith('1.18') || baseVersionId.startsWith('1.19') || baseVersionId.startsWith('1.20') ? 17 : 8));
   const java = await findJava(gameDir, majorVersion);
   const a = account.auth;
   const vars = {
@@ -236,8 +274,8 @@ async function launchMinecraft({ app, sender, versionId, account }) {
     assets_root: path.join(gameDir, 'assets'),
     assets_index_name: assetIndex.id,
     auth_uuid: account.profile.id,
-    auth_access_token: a.minecraftAccessToken,
-    auth_session: a.minecraftAccessToken,
+    auth_access_token: a.minecraftAccessToken || '0',
+    auth_session: a.minecraftAccessToken || '0',
     clientid: a.clientId || '',
     game_assets: path.join(gameDir, 'assets', 'virtual', 'legacy'),
     auth_xuid: a.xuid || '',
@@ -273,4 +311,4 @@ async function launchMinecraft({ app, sender, versionId, account }) {
   return { ok: true, pid: child.pid, version: versionId };
 }
 
-module.exports = { launchMinecraft };
+module.exports = { launchMinecraft, findJava };

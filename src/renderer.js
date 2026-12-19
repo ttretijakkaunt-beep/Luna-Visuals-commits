@@ -1,6 +1,12 @@
 const desktopApi = window.luna || {
+  getGameDirectory: async () => '',
   getVersions: async () => ({ latest: '1.21.11', versions: ['1.21.11', '1.21.10', '1.21.8', '1.21.4'].map(id => ({ id, type: 'release' })) }),
   downloadVersion: async () => { throw new Error('Загрузка доступна в настольном приложении, запущенном через npm start.'); },
+  loaders: {
+    list: async () => [], installed: async () => [],
+    install: async () => { throw new Error('Установка загрузчиков доступна в настольном приложении.'); },
+    openOptiFineDownloads: async () => {}, installLocalOptiFine: async () => { throw new Error('Доступно в настольном приложении.'); }, onProgress: () => () => {}
+  },
   onDownloadProgress: () => () => {}
 };
 const pages = [...document.querySelectorAll('.page')];
@@ -36,17 +42,7 @@ function setPage(name) {
 navItems.forEach(item => item.addEventListener('click', () => setPage(item.dataset.page)));
 document.querySelectorAll('[data-goto]').forEach(button => button.addEventListener('click', () => setPage(button.dataset.goto)));
 
-const offlineMode = !window.luna?.auth;
-if (offlineMode) {
-  const ov = document.getElementById('auth-overlay'); if (ov) ov.hidden = true;
-  const btnIn = document.getElementById('account-sign-in'); if (btnIn) btnIn.hidden = true;
-  const btnOut = document.getElementById('account-sign-out'); if (btnOut) btnOut.hidden = true;
-  const st = document.getElementById('account-status'); if (st) st.textContent = 'Офлайн-режим';
-  const dt = document.getElementById('account-detail'); if (dt) dt.textContent = 'Вход не требуется, игра запускается по локальному нику.';
-  const top = document.getElementById('auth-top-status'); if (top) top.innerHTML = '<i></i> ОФЛАЙН';
-}
-
-function getNick() { return localStorage.getItem('luna-nickname') || 'Игрок'; }
+function getNick() { return localStorage.getItem('luna-nickname') || 'LunaPlayer'; }
 function updateNickUI(nick) {
   document.getElementById('home-nick').textContent = nick;
   document.getElementById('profile-preview').textContent = nick;
@@ -102,12 +98,11 @@ window.luna?.onGameProgress(payload => {
 playButton.addEventListener('click', async () => {
   playButton.disabled = true;
   playButton.textContent = 'Подготавливаем Minecraft…';
-  document.getElementById('home-download-status').textContent = 'Проверка клиента, библиотек и ресурсов…';
+  document.getElementById('home-download-status').textContent = 'Подготовка локальной legacy-сессии…';
   try {
-    const nick = localStorage.getItem('luna-nickname') || 'Игрок';
-    const result = await window.luna.launchMinecraft(selectedVersion(), nick);
-    if (!result?.ok) throw new Error(result?.error || 'Не удалось запустить игру.');
-    document.getElementById('home-download-status').textContent = 'Minecraft ' + (result.version || selectedVersion()) + ' запускается';
+    const result = await window.luna.launchMinecraft({ versionId: selectedLaunchVersion(), nickname: getNick() });
+    if (!result?.ok) throw new Error('Не удалось запустить игру.');
+    document.getElementById('home-download-status').textContent = `Minecraft ${result.version} запускается`;
     restorePlayButton();
   } catch (error) {
     document.getElementById('home-download-status').textContent = error.message || 'Ошибка запуска Minecraft';
@@ -124,9 +119,110 @@ const progressPercent = document.getElementById('download-percent');
 const releaseCount = document.getElementById('release-count');
 const latestLabel = document.getElementById('latest-version');
 const selectedVersion = () => versionSelect.value || localStorage.getItem('luna-version') || latestVersion || '1.21.11';
+const loaderSelect = document.getElementById('loader-select');
+const loaderVersionWrap = document.getElementById('loader-version-wrap');
+const loaderVersionSelect = document.getElementById('loader-version-select');
+const loaderInstallButton = document.getElementById('loader-install-button');
+const launchProfileSelect = document.getElementById('launch-profile-select');
+let installedLoaderProfiles = [];
+let availableLoaderVersions = [];
+const selectedLaunchVersion = () => {
+  const selected = launchProfileSelect?.value;
+  if (selected === 'vanilla') return selectedVersion();
+  return selected || localStorage.getItem(`luna-profile-${selectedVersion()}`) || selectedVersion();
+};
 const bootVersion = localStorage.getItem('luna-version') || '1.21.11';
+desktopApi.getGameDirectory().then(value => { document.getElementById('game-dir-path').textContent = value || 'Только в настольном лаунчере'; }).catch(() => {});
+document.getElementById('copy-game-dir').addEventListener('click', async () => {
+  const value = document.getElementById('game-dir-path').textContent;
+  try { await navigator.clipboard.writeText(value); document.getElementById('copy-game-dir').textContent = 'Скопировано'; }
+  catch { setProgress('Не удалось скопировать путь. Выдели его вручную.', 0, true); }
+});
 document.getElementById('home-version').textContent = bootVersion;
 document.getElementById('home-download-status').textContent = localStorage.getItem(`luna-downloaded-${bootVersion}`) === 'true' ? 'Файл готов' : 'Ещё не загружен';
+
+async function refreshInstalledProfiles(preferredId = '') {
+  try { installedLoaderProfiles = await desktopApi.loaders.installed(); }
+  catch { installedLoaderProfiles = []; }
+  const minecraftVersion = selectedVersion();
+  const profiles = installedLoaderProfiles.filter(profile => profile.minecraftVersion === minecraftVersion);
+  launchProfileSelect.replaceChildren(new Option(`Vanilla ${minecraftVersion}`, 'vanilla'));
+  for (const profile of profiles) {
+    const option = new Option(`${profile.loader.toUpperCase()} · ${profile.id}`, profile.id);
+    launchProfileSelect.add(option);
+  }
+  const preferred = preferredId || localStorage.getItem(`luna-profile-${minecraftVersion}`) || '';
+  launchProfileSelect.value = profiles.some(profile => profile.id === preferred) ? preferred : 'vanilla';
+}
+
+async function refreshLoaderVersions() {
+  const loader = loaderSelect.value;
+  const needsLoader = loader !== 'vanilla';
+  loaderVersionWrap.hidden = !needsLoader;
+  loaderInstallButton.hidden = !needsLoader;
+  if (!needsLoader) return;
+  loaderVersionSelect.disabled = true;
+  loaderInstallButton.disabled = true;
+  loaderVersionSelect.replaceChildren(new Option('Загружаем версии загрузчика…', ''));
+  try {
+    availableLoaderVersions = await desktopApi.loaders.list(loader, selectedVersion());
+    loaderVersionSelect.replaceChildren(...availableLoaderVersions.map(item => new Option(item.id, item.file || item.id)));
+    if (!availableLoaderVersions.length) loaderVersionSelect.replaceChildren(new Option('Нет сборок для этой версии Minecraft', ''));
+    if (loader === 'optifine') document.getElementById('optifine-help').hidden = availableLoaderVersions.length > 0;
+    loaderVersionSelect.disabled = !availableLoaderVersions.length;
+    loaderInstallButton.disabled = !availableLoaderVersions.length;
+    loaderInstallButton.textContent = loader === 'optifine' ? 'Скачать и открыть installer' : `Установить ${loader === 'fabric' ? 'Fabric' : 'Forge'}`;
+  } catch (error) {
+    loaderVersionSelect.replaceChildren(new Option(error.message || 'Не удалось получить список', ''));
+    if (loader === 'optifine') document.getElementById('optifine-help').hidden = false;
+  }
+}
+
+loaderSelect.addEventListener('change', refreshLoaderVersions);
+loaderVersionSelect.addEventListener('change', () => { loaderInstallButton.disabled = !loaderVersionSelect.value; });
+loaderInstallButton.addEventListener('click', async () => {
+  loaderInstallButton.disabled = true;
+  const loader = loaderSelect.value;
+  loaderInstallButton.textContent = 'Установка…';
+  setProgress(`Устанавливаем ${loader} для Minecraft ${selectedVersion()}…`, null, true);
+  try {
+    const result = await desktopApi.loaders.install({
+      loader,
+      minecraftVersion: selectedVersion(),
+      loaderVersion: loader === 'optifine' ? undefined : loaderVersionSelect.value,
+      optifineFile: loader === 'optifine' ? loaderVersionSelect.value : undefined
+    });
+    if (result.id) {
+      localStorage.setItem(`luna-profile-${selectedVersion()}`, result.id);
+      await refreshInstalledProfiles(result.id);
+      setProgress(`${loader.toUpperCase()} ${result.version} установлен · профиль ${result.id}`, 100, true);
+    } else {
+      setProgress(`OptiFine installer открыт. Выбери папку игры Luna: ${document.getElementById('game-dir-path').textContent} и заверши установку.`, 100, true);
+      document.getElementById('refresh-profiles').click();
+    }
+  } catch (error) {
+    setProgress('Ошибка установки: ' + (error.message || 'неизвестная ошибка'), 0, true);
+    if (loader === 'optifine') document.getElementById('optifine-help').hidden = false;
+  } finally {
+    loaderInstallButton.disabled = loaderVersionSelect.disabled || !loaderVersionSelect.value;
+    loaderInstallButton.textContent = loader === 'optifine' ? 'Скачать и открыть installer' : `Установить ${loader === 'fabric' ? 'Fabric' : 'Forge'}`;
+  }
+});
+launchProfileSelect.addEventListener('change', () => {
+  const key = `luna-profile-${selectedVersion()}`;
+  if (launchProfileSelect.value === 'vanilla') localStorage.removeItem(key);
+  else if (launchProfileSelect.value) localStorage.setItem(key, launchProfileSelect.value);
+});
+document.getElementById('refresh-profiles').addEventListener('click', () => refreshInstalledProfiles());
+document.getElementById('open-optifine-page').addEventListener('click', () => desktopApi.loaders.openOptiFineDownloads());
+document.getElementById('choose-optifine-file').addEventListener('click', async () => {
+  try {
+    const result = await desktopApi.loaders.installLocalOptiFine(selectedVersion());
+    if (!result.canceled) setProgress(`OptiFine installer открыт. Выбери папку игры Luna: ${document.getElementById('game-dir-path').textContent} и заверши установку.`, 100, true);
+  } catch (error) {
+    setProgress('Не удалось открыть OptiFine installer: ' + (error.message || 'неизвестная ошибка'), 0, true);
+  }
+});
 
 function selectVersionInUI(id) {
   if (![...versionSelect.options].some(option => option.value === id)) return;
@@ -136,6 +232,11 @@ function selectVersionInUI(id) {
   const saved = localStorage.getItem(`luna-downloaded-${id}`) === 'true';
   document.getElementById('home-version-type').textContent = saved ? 'Клиентский файл уже загружен' : 'Выбрать или загрузить версию';
   document.getElementById('home-download-status').textContent = saved ? 'Файл готов' : 'Ещё не загружен';
+  if (launchProfileSelect) {
+    launchProfileSelect.value = 'vanilla';
+    refreshInstalledProfiles();
+  }
+  if (loaderSelect && loaderSelect.value !== 'vanilla') refreshLoaderVersions();
 }
 
 async function loadVersions() {

@@ -1,30 +1,31 @@
-# Luna Visuals Client — prototype
+# Luna Visuals Client
 
-Ранняя настольная версия лаунчера на Electron.
+Electron launcher prototype with a local offline/development profile. No Microsoft/Xbox/Minecraft Services sign-in or license/entitlement check is performed. The offline identity uses a deterministic local UUID, access token `0`, and legacy user type; it is intended for local development/testing and servers that allow offline-mode accounts.
 
-## Запуск
+## Run
 
-Требуется Node.js LTS (рекомендуется Node 22).
+Requires Node.js LTS (Node 22 recommended).
 
 ```bash
 npm install
 npm start
 ```
 
-Сборка установщика Windows: `npm run dist:win` (артефакт появится в `release/`).
+Build a Windows installer with `npm run dist:win` (`release/`).
 
-## Что подключено
+## Launcher features
 
-- UI разделов: главное меню, версии, профиль.
-- Локальный никнейм сохраняется только для отображения.
-- Microsoft Device Code flow открывает официальный сайт Microsoft в браузере; приложение не принимает пароль.
-- Далее выполняется цепочка Xbox Live → XSTS → Minecraft Services, проверяются Java-профиль и entitlement.
-- Токены остаются в Electron main process в памяти и не передаются renderer; при закрытии приложения потребуется новый вход.
-- Список релизов и установка vanilla-файлов версии: client JAR, libraries и assets с проверкой SHA-1 по метаданным Mojang.
-- Кнопка Play запускает выбранную vanilla-версию с авторизованным Minecraft Java-профилем. Нужна совместимая Java (для современных версий — обычно Java 21); лаунчер ищет системную Java или runtime официального лаунчера.
+- Home, Versions and Profile pages; local nickname validation and storage.
+- Mojang release list and vanilla client downloads; libraries, assets and natives are resolved during game launch.
+- Loader selector for Vanilla, Fabric, Forge and OptiFine.
+- Fabric loader profile installation from Fabric Meta; Forge client installation through the official Forge installer; OptiFine build discovery/download attempt and official installer launch.
+- Installed modded profiles are selectable independently for Play.
+- Minecraft version profiles are stored under Electron's user-data directory in `Luna Visuals Client/.minecraft`.
+- Suitable Java is required (Java 21 for recent 1.21.x releases; other releases use the version's required major runtime).
 
-## Ограничения
+## Notes
 
-- Реальный доступ к Minecraft Services зависит от регистрации приложения и правил Microsoft/Mojang App ID Review. HTTP 403 на этом этапе означает, что сервис не разрешил приложению доступ; обходить эту проверку нельзя.
-- На данный момент запуск не проверен на реальном Windows-ПК с лицензированной учётной записью. Проблемы Java, нативных библиотек или конкретной версии могут потребовать исправления.
-- Fabric/моды не подключены; поддерживается только vanilla.
+- Forge and OptiFine installers may require a compatible Java runtime. Forge installation runs in the background through its official client installer. OptiFine may require manual completion in its installer window; choose Luna's `.minecraft` directory there, then refresh the installed profile list.
+- OptiFine's official site may require a manual confirmation/redirect and may not provide a direct JAR response. If so, use **Open OptiFine page**, download the matching installer from the official site and complete its installer into Luna's game directory.
+- Offline profiles do not authenticate with Mojang/Microsoft, cannot establish premium online identity, and may not be accepted by online-mode servers. No credential collection or authentication bypass is implemented.
+- The separate `fabric-mod/` project contains the Luna Visuals client-side HUD/Click GUI for Minecraft 1.21.11 Fabric.

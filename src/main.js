@@ -1,15 +1,14 @@
-const { app, BrowserWindow, ipcMain } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const https = require('node:https');
 const crypto = require('node:crypto');
-
-const { launchMinecraft } = require('./game-launcher');
+const { spawn } = require('node:child_process');
+const { launchMinecraft, findJava } = require('./game-launcher');
+const loaderManager = require('./loader-manager');
 
 const MANIFEST_URL = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json';
 let mainWindow;
-
-
 
 ipcMain.handle('window:minimize', event => BrowserWindow.fromWebContents(event.sender)?.minimize());
 ipcMain.handle('window:toggle-maximize', event => {
@@ -21,22 +20,30 @@ ipcMain.handle('window:toggle-maximize', event => {
 ipcMain.handle('window:close', event => BrowserWindow.fromWebContents(event.sender)?.close());
 ipcMain.handle('window:is-maximized', event => BrowserWindow.fromWebContents(event.sender)?.isMaximized() ?? false);
 
-ipcMain.handle('game:launch', async (event, versionId, nick) => {
-  try {
-    const account = offlineAccount(nick || 'Игрок');
-    return await launchMinecraft({ app, sender: event.sender, versionId, account });
-  } catch (e) { return { ok: false, error: e.message || 'Не удалось запустить Minecraft' }; }
-});
-
-function offlineAccount(nick) {
-  const name = (nick || 'Игрок').trim() || 'Игрок';
-  const h = crypto.createHash('md5').update('OfflinePlayer:' + name, 'utf8').digest();
-  h[6] = (h[6] & 0x0f) | 0x30;
-  h[8] = (h[8] & 0x3f) | 0x80;
-  const x = h.toString('hex');
-  const uuid = x.slice(0,8)+'-'+x.slice(8,12)+'-'+x.slice(12,16)+'-'+x.slice(16,20)+'-'+x.slice(20);
-  return { auth: { minecraftAccessToken: '0', accessToken: '0', access_token: '0', token: '0', userType: 'legacy', user_type: 'legacy', uuid, session: 'token:0:' + x }, profile: { id: x, name }, accessToken: '0', access_token: '0', token: '0', userType: 'legacy', user_type: 'legacy', xuid: '', uuid, name, id: x, session: 'token:0:' + x };
+function launchInstaller(javaPath, installerPath, cwd) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(javaPath, ['-jar', installerPath], { cwd, detached: true, windowsHide: false, stdio: 'ignore' });
+    child.once('error', reject);
+    child.once('spawn', () => { child.unref(); resolve(child.pid); });
+  });
 }
+
+function offlineAccount(nickname = 'LunaPlayer') {
+  const name = String(nickname).trim();
+  if (!/^[A-Za-z0-9_]{3,16}$/.test(name)) throw new Error('Никнейм должен содержать 3–16 латинских букв, цифр или _.');
+  const bytes = crypto.createHash('md5').update(`OfflinePlayer:${name}`, 'utf8').digest();
+  bytes[6] = (bytes[6] & 0x0f) | 0x30;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = bytes.toString('hex');
+  const id = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  return { profile: { id, name }, auth: { minecraftAccessToken: '0', userType: 'legacy' } };
+}
+
+ipcMain.handle('game:launch', async (event, options = {}) => {
+  const versionId = typeof options === 'string' ? options : options?.versionId;
+  const nickname = options && typeof options === 'object' ? options.nickname : 'LunaPlayer';
+  return launchMinecraft({ app, sender: event.sender, versionId, account: offlineAccount(nickname) });
+});
 
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -129,7 +136,7 @@ ipcMain.handle('versions:download', async (event, versionId) => {
   const client = details.downloads?.client;
   if (!client?.url) throw new Error('Для этой версии не найден клиентский JAR');
 
-  const folder = path.join(app.getPath('userData'), 'Luna Visuals Client', 'versions', versionId);
+  const folder = path.join(app.getPath('userData'), 'Luna Visuals Client', '.minecraft', 'versions', versionId);
   fs.mkdirSync(folder, { recursive: true });
   const target = path.join(folder, `${versionId}.jar`);
   if (fs.existsSync(target) && fs.statSync(target).size > 0) return { alreadyDownloaded: true, path: target };
@@ -137,6 +144,68 @@ ipcMain.handle('versions:download', async (event, versionId) => {
     if (!event.sender.isDestroyed()) event.sender.send('versions:progress', { versionId, percent });
   });
   return { alreadyDownloaded: false, path: target, size: fs.statSync(target).size };
+});
+
+const getGameDir = () => path.join(app.getPath('userData'), 'Luna Visuals Client', '.minecraft');
+ipcMain.handle('game:directory', () => getGameDir());
+ipcMain.handle('loaders:list', async (_event, { loader, minecraftVersion }) => {
+  if (loader === 'fabric') return loaderManager.listFabricVersions(minecraftVersion);
+  if (loader === 'forge') return loaderManager.listForgeVersions(minecraftVersion);
+  if (loader === 'optifine') return loaderManager.listOptiFineVersions(minecraftVersion);
+  throw new Error('Неизвестный загрузчик.');
+});
+ipcMain.handle('loaders:install', async (_event, options = {}) => {
+  const { loader, minecraftVersion, loaderVersion, optifineFile } = options;
+  const gameDir = getGameDir();
+  if (loader === 'fabric') return loaderManager.installFabric(minecraftVersion, loaderVersion, gameDir);
+  if (loader === 'forge') {
+    const java = await findJava(gameDir, loaderManager.minecraftJavaVersion(minecraftVersion));
+    return loaderManager.installForge(minecraftVersion, loaderVersion, gameDir, java);
+  }
+  if (loader === 'optifine') {
+    const installer = await loaderManager.downloadOptiFine(minecraftVersion, optifineFile, gameDir);
+    const java = await findJava(gameDir, 8);
+    const pid = await launchInstaller(java, installer.path, gameDir);
+    return { ...installer, installerStarted: true, pid, note: 'В окне установщика укажи папку Luna Visuals Client/.minecraft и нажми Install.' };
+  }
+  throw new Error('Неизвестный загрузчик.');
+});
+ipcMain.handle('loaders:installed', async () => {
+  const root = path.join(getGameDir(), 'versions');
+  const installed = [];
+  for (const entry of await fs.promises.readdir(root, { withFileTypes: true }).catch(() => [])) {
+    if (!entry.isDirectory()) continue;
+    const file = path.join(root, entry.name, `${entry.name}.json`);
+    try {
+      const profile = JSON.parse(await fs.promises.readFile(file, 'utf8'));
+      if (profile.inheritsFrom) installed.push({ id: profile.id || entry.name, minecraftVersion: profile.inheritsFrom, loader: /fabric/i.test(entry.name) ? 'fabric' : /forge/i.test(entry.name) ? 'forge' : /optifine/i.test(entry.name) ? 'optifine' : 'custom' });
+    } catch {}
+  }
+  return installed;
+});
+ipcMain.handle('optifine:open-downloads', () => shell.openExternal('https://optifine.net/downloads'));
+ipcMain.handle('optifine:install-local', async (_event, minecraftVersion) => {
+  if (typeof minecraftVersion !== 'string' || !/^\d+\.\d+(\.\d+)?$/.test(minecraftVersion)) throw new Error('Некорректная версия Minecraft.');
+  const choice = await dialog.showOpenDialog(mainWindow, {
+    title: `Выбери OptiFine для Minecraft ${minecraftVersion}`,
+    properties: ['openFile'], filters: [{ name: 'OptiFine installer', extensions: ['jar'] }]
+  });
+  if (choice.canceled || !choice.filePaths[0]) return { canceled: true };
+  const source = choice.filePaths[0];
+  const file = path.basename(source);
+  const expected = new RegExp(`^OptiFine_${minecraftVersion.replaceAll('.', '\\.')}_[A-Za-z0-9._-]+\\.jar$`, 'i');
+  if (!expected.test(file)) throw new Error(`Выбранный файл не похож на OptiFine для Minecraft ${minecraftVersion}.`);
+  const handle = await fs.promises.open(source, 'r');
+  const header = Buffer.alloc(2);
+  try { await handle.read(header, 0, 2, 0); } finally { await handle.close(); }
+  if (header.toString() !== 'PK') throw new Error('Файл не является корректным JAR-архивом.');
+  const gameDir = getGameDir();
+  const installerPath = path.join(gameDir, 'installers', file);
+  await fs.promises.mkdir(path.dirname(installerPath), { recursive: true });
+  await fs.promises.copyFile(source, installerPath);
+  const java = await findJava(gameDir, 8);
+  const pid = await launchInstaller(java, installerPath, gameDir);
+  return { canceled: false, installerStarted: true, path: installerPath, pid };
 });
 
 app.whenReady().then(() => {
