@@ -3,6 +3,8 @@ package com.lunavisuals.client;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
@@ -81,8 +83,10 @@ public final class LunaClickGuiScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (button != 0) return super.mouseClicked(mouseX, mouseY, button);
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = event.x(), mouseY = event.y();
+        int button = event.button();
+        if (button != 0) return super.mouseClicked(event, doubleClick);
         if (layoutEditMode) {
             for (Box box : layoutBoxes()) {
                 if (mouseX >= box.x && mouseX <= box.x + box.w && mouseY >= box.y && mouseY <= box.y + box.h) {
@@ -119,7 +123,7 @@ public final class LunaClickGuiScreen extends Screen {
                 return true;
             }
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(event, doubleClick);
     }
 
     private void renderLayoutEditor(GuiGraphics g, int w, int h) {
@@ -153,8 +157,9 @@ public final class LunaClickGuiScreen extends Screen {
     }
 
     @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
-        if (layoutEditMode && draggingId != null && button == 0) {
+    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+        double mouseX = event.x(), mouseY = event.y();
+        if (layoutEditMode && draggingId != null && event.button() == 0) {
             int dx = (int) Math.round(mouseX - lastMouseX);
             int dy = (int) Math.round(mouseY - lastMouseY);
             if (resizing) LunaVisualsClient.resizeLayout(draggingId, dx, dy);
@@ -162,15 +167,15 @@ public final class LunaClickGuiScreen extends Screen {
             lastMouseX = mouseX; lastMouseY = mouseY;
             return true;
         }
-        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+        return super.mouseDragged(event, dragX, dragY);
     }
 
     @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+    public boolean mouseReleased(MouseButtonEvent event) {
         if (layoutEditMode && draggingId != null) LunaVisualsClient.saveLayoutSettings();
         draggingId = null;
         resizing = false;
-        return super.mouseReleased(mouseX, mouseY, button);
+        return super.mouseReleased(event);
     }
 
     private static List<String> modulesFor(String category) {
@@ -215,12 +220,12 @@ public final class LunaClickGuiScreen extends Screen {
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (layoutEditMode && keyCode == GLFW.GLFW_KEY_ESCAPE) {
+    public boolean keyPressed(KeyEvent event) {
+        if (layoutEditMode && event.key() == GLFW.GLFW_KEY_ESCAPE) {
             layoutEditMode = false;
             return true;
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.keyPressed(event);
     }
 
     @Override
