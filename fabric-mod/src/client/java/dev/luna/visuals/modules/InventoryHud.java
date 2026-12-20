@@ -39,7 +39,7 @@ public final class InventoryHud extends Module {
             Render2D.outline(g, x, y, getHudWidth(mc), getHudHeight(mc), Theme.withAlpha(Theme.accent(), 0x90));
         }
 
-        int selected = mc.player.getInventory().selected;
+        int selected = mc.player.getInventory().getSelectedSlot();
         for (int i = 0; i < 9; i++) {
             int sx = x + i * SLOT_STEP;
             int sy = y + 3;
