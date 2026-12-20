@@ -1,10 +1,7 @@
 package com.lunavisuals.client.api.injection;
 
-import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.lunavisuals.client.api.nullcry.events.EventManager;
-import com.lunavisuals.client.api.nullcry.events.core.other.NoPushEvent;
 import com.lunavisuals.client.api.nullcry.events.core.player.PlayerAttackEvent;
-import com.lunavisuals.client.modules.core.combat.killaura.rotation.RotationController;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
@@ -24,16 +21,6 @@ public abstract class PlayerEntityMixins extends LivingEntity {
         super(entityType, world);
     }
 
-    @Inject(method = "isPushedByFluids", at = @At("HEAD"), cancellable = true)
-    public void onIsPushedByFluids(CallbackInfoReturnable<Boolean> infoReturnable) {
-        NoPushEvent noPushEvent = new NoPushEvent(NoPushEvent.CollisionEnum.Fluids);
-        EventManager.call(noPushEvent);
-
-        if ((Object) this instanceof ClientPlayerEntity && noPushEvent.isCancelled()) {
-            infoReturnable.setReturnValue(false);
-        }
-    }
-
     @Inject(method = "attack", at = @At("HEAD"), cancellable = true)
     private void attackAHook2(Entity target, CallbackInfo ci) {
         PlayerAttackEvent event = new PlayerAttackEvent(target);
@@ -43,8 +30,4 @@ public abstract class PlayerEntityMixins extends LivingEntity {
         }
     }
 
-    @ModifyExpressionValue(method = {"knockbackTarget", "doSweepingAttack"}, at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/player/PlayerEntity;getYaw()F"), require = 0)
-    private float hookFixRotation(float original) {
-        return RotationController.INSTANCE.getMoveRotation().getYaw();
-    }
 }

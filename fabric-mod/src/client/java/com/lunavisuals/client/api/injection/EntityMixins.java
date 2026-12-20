@@ -6,12 +6,9 @@ import com.lunavisuals.client.api.nullcry.events.EventManager;
 import com.lunavisuals.client.api.nullcry.events.core.input.MovementEvent;
 import com.lunavisuals.client.api.nullcry.events.core.input.PostMovementEvent;
 import com.lunavisuals.client.api.nullcry.events.core.player.PlayerVelocityStrafeEvent;
-import com.lunavisuals.client.api.nullcry.helper.entity.CameraOverriddenEntity;
 import com.lunavisuals.client.api.nullcry.helper.entity.ITrailEntity;
 import com.lunavisuals.client.modules.core.combat.killaura.rotation.RotationController;
-import com.lunavisuals.client.modules.core.render.SeeInvisible;
 import com.lunavisuals.client.modules.core.render.Trails;
-import com.lunavisuals.client.modules.core.movement.freelook.FreeLookState;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.entity.Entity;
@@ -34,7 +31,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Mixin(Entity.class)
-public abstract class EntityMixins implements ITrailEntity, CameraOverriddenEntity {
+public abstract class EntityMixins implements ITrailEntity {
     @Shadow public abstract void setVelocity(Vec3d velocity);
     @Shadow public abstract float getYaw();
     @Shadow public abstract Vec3d getVelocity();
@@ -44,8 +41,6 @@ public abstract class EntityMixins implements ITrailEntity, CameraOverriddenEnti
     @Unique private double preZ;
     @Unique private final List<Trails.Trail> lumora$trails = new ArrayList<>();
     @Unique private Vec3d lumora$lastTrailPos;
-    @Unique private float lumora$cameraYaw;
-    @Unique private float lumora$cameraPitch;
 
     @ModifyExpressionValue(
             method = "move",
@@ -100,16 +95,6 @@ public abstract class EntityMixins implements ITrailEntity, CameraOverriddenEnti
         this.preZ = self.getZ();
     }
 
-    @Inject(method = "changeLookDirection", at = @At("HEAD"), cancellable = true)
-    private void onChangeLookDirection(double deltaX, double deltaY, CallbackInfo ci) {
-        Entity self = (Entity) (Object) this;
-        if (FreeLookState.active && self instanceof ClientPlayerEntity) {
-            lumora$cameraYaw += (float) deltaX * 0.15F;
-            lumora$cameraPitch = MathHelper.clamp(lumora$cameraPitch + (float) deltaY * 0.15F, -90.0F, 90.0F);
-            ci.cancel();
-        }
-    }
-
     @Inject(method = "move", at = @At("TAIL"))
     private void onMoveTail(MovementType type, Vec3d movement, CallbackInfo ci) {
         Entity self = (Entity) (Object) this;
@@ -121,15 +106,6 @@ public abstract class EntityMixins implements ITrailEntity, CameraOverriddenEnti
             double distance = Math.sqrt(deltaX * deltaX + deltaZ * deltaZ);
             PostMovementEvent event = new PostMovementEvent(distance);
             EventManager.call(event);
-        }
-    }
-
-    @Inject(method = "isInvisibleTo", at = @At("HEAD"), cancellable = true)
-    private void onIsInvisibleTo(PlayerEntity player, CallbackInfoReturnable<Boolean> cir) {
-        if (SeeInvisible.INSTANCE.isEnabled()) {
-            if (this.getType() != EntityType.ARMOR_STAND) {
-                cir.setReturnValue(false);
-            }
         }
     }
 
@@ -156,23 +132,4 @@ public abstract class EntityMixins implements ITrailEntity, CameraOverriddenEnti
         this.lumora$lastTrailPos = pos;
     }
 
-    @Override
-    public float getCameraYaw() {
-        return lumora$cameraYaw;
-    }
-
-    @Override
-    public float getCameraPitch() {
-        return lumora$cameraPitch;
-    }
-
-    @Override
-    public void setCameraYaw(float yaw) {
-        lumora$cameraYaw = yaw;
-    }
-
-    @Override
-    public void setCameraPitch(float pitch) {
-        lumora$cameraPitch = pitch;
-    }
 }

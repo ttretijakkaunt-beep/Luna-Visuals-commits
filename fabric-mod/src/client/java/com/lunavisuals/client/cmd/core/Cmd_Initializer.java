@@ -44,7 +44,6 @@ public class Cmd_Initializer {
         commands.add(new CmdFriend(mc, prefix, logger));
         commands.add(new CmdBind(prefix, logger));
         commands.add(new CmdGps(mc, prefix, logger));
-        commands.add(new CmdAutoPilot(mc, prefix, logger));
         commands.add(new CmdConfiguration(configurationManager, prefix, logger));
         commands.add(new CmdMacro(macroManager, prefix, logger));
         commands.add(new CmdStaffList(mc, prefix, logger));
@@ -55,8 +54,6 @@ public class Cmd_Initializer {
         commands.add(new CmdVClip(prefix, logger, mc));
         commands.add(new CmdRCT(mc, prefix, logger));
         commands.add(new CmdPrefix(prefix, logger));
-        commands.add(new CmdXray(prefix, logger));
-        commands.add(new CmdFakePlayer(prefix, logger));
         commands.add(new CmdNeuro(prefix, logger));
 
         this.commandDispatcher = new StandaloneCommandDispatcher(

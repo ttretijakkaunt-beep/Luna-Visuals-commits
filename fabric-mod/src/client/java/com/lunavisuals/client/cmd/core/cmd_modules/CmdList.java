@@ -4,7 +4,6 @@ import com.lunavisuals.client.api.nullcry.cmdHelper.interfaces.Command;
 import com.lunavisuals.client.api.nullcry.cmdHelper.interfaces.Logger;
 import com.lunavisuals.client.api.nullcry.cmdHelper.interfaces.Parameters;
 import com.lunavisuals.client.api.nullcry.cmdHelper.interfaces.Prefix;
-import com.lunavisuals.client.modules.core.player.AutoPilot;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -24,10 +23,6 @@ public class CmdList implements Command {
         logger.log(Formatting.RED + prefix.get() + "help" + Formatting.GRAY + " ➜ " + "Выдает список всех команд.");
         logger.log(Formatting.RED + prefix.get() + "assists <command>" + Formatting.GRAY + " - " + "Показывает советы по команде.");
         for (Command command : commands) {
-            if (command instanceof CmdAutoPilot
-                    && (AutoPilot.INSTANCE == null || !AutoPilot.INSTANCE.isEnabled())) {
-                continue;
-            }
             logger.log(Formatting.RED + command.name() + Formatting.GRAY + " - " + command.description());
         }
     }

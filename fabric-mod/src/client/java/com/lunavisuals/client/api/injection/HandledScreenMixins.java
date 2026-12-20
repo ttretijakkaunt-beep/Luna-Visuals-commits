@@ -7,12 +7,10 @@ import com.lunavisuals.client.modules.core.misc.AHHelper;
 import com.lunavisuals.client.modules.core.render.Beautifully;
 import com.lunavisuals.client.modules.core.render.beautifully.Easing;
 import com.lunavisuals.client.modules.core.player.ItemScroller;
-import com.lunavisuals.client.modules.core.combat.AutoSwap;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.input.KeyInput;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.ingame.InventoryScreen;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.option.SimpleOption;
@@ -117,28 +115,6 @@ public abstract class HandledScreenMixins<T extends ScreenHandler> {
 
         ci.setReturnValue(true);
         ci.cancel();
-    }
-
-    @Inject(method = "onMouseClick(Lnet/minecraft/screen/slot/Slot;IILnet/minecraft/screen/slot/SlotActionType;)V", at = @At("HEAD"), cancellable = true)
-    private void onMouseClickAutoSwap(Slot slot, int slotId, int button, SlotActionType actionType, CallbackInfo ci) {
-        if (button != 0 || slot == null || !slot.hasStack()) return;
-
-        AutoSwap autoSwap = AutoSwap.INSTANCE;
-        if (autoSwap == null || !autoSwap.isWaitingForSelection()) return;
-
-        autoSwap.acceptSelection(slot.getStack());
-        ci.cancel();
-    }
-
-    @Inject(method = "close", at = @At("HEAD"))
-    private void onCloseAutoSwap(CallbackInfo ci) {
-        AutoSwap autoSwap = AutoSwap.INSTANCE;
-        if (autoSwap == null || !autoSwap.isWaitingForSelection()) {
-            return;
-        }
-        if ((Object) this instanceof InventoryScreen) {
-            autoSwap.cancelSelection();
-        }
     }
 
     @Inject(method = "tick", at = @At("TAIL"))

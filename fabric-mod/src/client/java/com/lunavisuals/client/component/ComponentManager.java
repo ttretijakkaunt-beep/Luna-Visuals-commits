@@ -3,7 +3,6 @@ package com.lunavisuals.client.component;
 import com.lunavisuals.client.LunaVisuals;
 import com.lunavisuals.client.component.core.client.ClientComponent;
 import com.lunavisuals.client.component.core.client.ModuleConnectionUpdate;
-import com.lunavisuals.client.component.core.client.ServerAutoConfigurator;
 import com.lunavisuals.client.component.core.inventory.HandComponent;
 import com.lunavisuals.client.component.core.inventory.ItemUseComponent;
 import com.lunavisuals.client.component.core.sync.SyncFixComponent;
@@ -17,7 +16,6 @@ public class ComponentManager extends HashMap<Class<? extends Component>, Compon
                 // client
                 new ClientComponent(),
                 new ModuleConnectionUpdate(),
-                new ServerAutoConfigurator(),
 
                 // inventory
                 new HandComponent(),

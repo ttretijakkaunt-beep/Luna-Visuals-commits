@@ -2,8 +2,6 @@ package com.lunavisuals.client.api.injection;
 
 import com.lunavisuals.client.api.nullcry.events.EventManager;
 import com.lunavisuals.client.api.nullcry.events.core.other.CameraClipEvent;
-import com.lunavisuals.client.api.nullcry.helper.entity.CameraOverriddenEntity;
-import com.lunavisuals.client.modules.core.movement.freelook.FreeLookState;
 import com.lunavisuals.client.modules.core.render.Beautifully;
 import com.lunavisuals.client.modules.core.render.NoRender;
 import com.lunavisuals.client.modules.core.render.beautifully.AnimatedValue;
@@ -34,8 +32,6 @@ public abstract class CameraMixins {
     @Shadow
     protected abstract void setRotation(float yaw, float pitch);
 
-    @Unique
-    private boolean lumora$initialized = false;
     @Shadow
     private Vec3d pos;
 
@@ -89,17 +85,7 @@ public abstract class CameraMixins {
         }
         MinecraftClient mc = MinecraftClient.getInstance();
 
-        // FreeLook: отдельная логика камеры
-        if (mc.player != null && FreeLookState.active && mc.player instanceof CameraOverriddenEntity entity) {
-            if (!lumora$initialized) {
-                entity.setCameraPitch(mc.player.getPitch());
-                entity.setCameraYaw(mc.player.getYaw());
-                lumora$initialized = true;
-            }
-            setRotation(entity.getCameraYaw(), entity.getCameraPitch());
-            return;
-        }
-        lumora$initialized = false;
+
     }
 
     @Inject(method = "update", at = @At("TAIL"))

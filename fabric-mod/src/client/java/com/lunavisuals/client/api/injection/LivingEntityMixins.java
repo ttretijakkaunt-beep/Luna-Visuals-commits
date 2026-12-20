@@ -1,17 +1,13 @@
 package com.lunavisuals.client.api.injection;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
-import com.lunavisuals.client.LunaVisuals;
 import com.lunavisuals.client.api.nullcry.events.EventManager;
 import com.lunavisuals.client.api.nullcry.events.core.game.JumpEvent;
 import com.lunavisuals.client.api.nullcry.events.core.game.UseItemEvent;
-import com.lunavisuals.client.api.nullcry.events.core.other.NoPushEvent;
 import com.lunavisuals.client.api.nullcry.events.core.player.ChangeSprintEvent;
 import com.lunavisuals.client.api.nullcry.events.core.player.PlayerDamageReceivedEvent;
 import com.lunavisuals.client.api.nullcry.events.core.player.PlayerJumpEvent;
-import com.lunavisuals.client.api.nullcry.helper.client.PlayerHelper;
 import com.lunavisuals.client.modules.core.combat.killaura.rotation.RotationController;
-import com.lunavisuals.client.modules.core.movement.HighJump;
 import com.lunavisuals.client.modules.core.render.SwordAnimation;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
@@ -49,28 +45,6 @@ public abstract class LivingEntityMixins extends Entity {
             ChangeSprintEvent changeSprintEvent = new ChangeSprintEvent(true);
             EventManager.call(changeSprintEvent);
             if (!changeSprintEvent.isSprinting()) ci.cancel();
-        }
-    }
-
-    @Inject(method = "isPushable", at = @At("HEAD"), cancellable = true)
-    public void onIsPushable(CallbackInfoReturnable<Boolean> infoReturnable) {
-        NoPushEvent noPushEvent = new NoPushEvent(NoPushEvent.CollisionEnum.Players);
-        EventManager.call(noPushEvent);
-
-        if ((Object) this instanceof ClientPlayerEntity && noPushEvent.isCancelled()) {
-            infoReturnable.setReturnValue(false);
-        }
-    }
-
-    @Inject(method = "getOffGroundSpeed", at = @At("HEAD"), cancellable = true)
-    private void onGetOffGroundSpeed(CallbackInfoReturnable<Float> cir) {
-        if ((Object) this instanceof PlayerEntity player) {
-            if (HighJump.INSTANCE.isEnabled() && PlayerHelper.isOnCarpetOrSnow()) {
-                cir.setReturnValue(LunaVisuals.getJumpTicks());
-            } else {
-                float defaultValue = player.getControllingPassenger() instanceof PlayerEntity ? player.getMovementSpeed() * 0.1F : 0.02F;
-                cir.setReturnValue(defaultValue);
-            }
         }
     }
 
