@@ -39,7 +39,6 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -143,17 +142,7 @@ public abstract class TitleScreenMixins extends Screen implements TitleScreenAlp
                     .build()
                     .render(m, iconX, topY + 2);
 
-            String lang = this.client.getLanguageManager().getLanguage();
-            var now = LocalTime.now();
-            String timeOfDay = now.isBefore(LocalTime.of(6, 0))
-                    ? (lang.equals("ru_ru")
-                       ? "Доброй ночи" : "Good night")
-                    : now.isBefore(LocalTime.NOON) ? (lang.equals("ru_ru") ? "Доброе утро" : "Good morning")
-                      : now.isBefore(LocalTime.of(18, 0)) ? (lang.equals("ru_ru") ? "Добрый день" : "Good afternoon")
-                        : (lang.equals("ru_ru") ? "Добрый вечер" : "Good evening");
-
-            String user = LunaVisuals.getInstance().getUserProfile().getUser();
-            String greet = timeOfDay + ", " + user + "!";
+            String greet = "Добро пожаловать";
             float greetW = Builder.INTER.get().getWidth(greet, greetSize);
             float greetX = Math.round(centerX - greetW / 2f);
             float greetYBase = Math.round(topY + iconSize + spaceIconToGreet);

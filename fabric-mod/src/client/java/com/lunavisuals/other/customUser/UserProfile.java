@@ -29,7 +29,7 @@ public class UserProfile {
     public static UserProfile create(Date issueDate, SubscriptionType type) {
         return new UserProfile(
                 0,
-                "Anon1mysxd",
+                "LunaVisuals",
                 RoleType.Developer,
                 issueDate,
                 calculateExpireDate(issueDate, type),

@@ -189,8 +189,8 @@ public class CmdReport implements Command, CommandWithAdvice {
             connection.setRequestMethod("POST");
             connection.setDoOutput(true);
             connection.setRequestProperty("Content-Type", "application/json");
-            LunaVisuals lynxWave = LunaVisuals.getInstance();
-            var discord = lynxWave.getDiscordManager();
+            LunaVisuals lunaVisuals = LunaVisuals.getInstance();
+            var discord = lunaVisuals.getDiscordManager();
            // DiscordUser user = waitForDiscordUser(discord, 20, 150);
 
             //String discordName = buildDiscordName(user);

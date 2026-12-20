@@ -54,7 +54,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * я Anon1mysxd у тоесть ебать крутой тг мой Anon1mysxd
+ * я LunaVisuals у тоесть ебать крутой тг мой LunaVisuals
  */
 @Getter
 @FieldDefaults(level = AccessLevel.PRIVATE)

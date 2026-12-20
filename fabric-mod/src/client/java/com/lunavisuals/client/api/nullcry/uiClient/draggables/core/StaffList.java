@@ -159,7 +159,7 @@ public class StaffList implements IHelper, SettingProvider {
         float targetHeight = 21f;
 
         if (preview) {
-            String previewName = "Anon1mysxd";
+            String previewName = "LunaVisuals";
             float displayWidth = Builder.INTER.get().getWidth(previewName, 7);
             float statusWidth = Builder.INTER.get().getWidth(Status.ONLINE.string, 7) + 8;
 
@@ -250,7 +250,7 @@ public class StaffList implements IHelper, SettingProvider {
 
             String status = Status.ONLINE.string;
             int statusColor = Status.ONLINE.color;
-            String previewName = "Anon1mysxd";
+            String previewName = "LunaVisuals";
 
             float statusW = Builder.INTER.get().getWidth(status, 7);
 

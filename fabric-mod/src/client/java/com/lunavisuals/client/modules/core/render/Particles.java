@@ -23,6 +23,7 @@ import net.minecraft.network.packet.s2c.play.EntityStatusS2CPacket;
 import net.minecraft.util.math.Vec3d;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
@@ -48,8 +49,9 @@ public class Particles extends Module implements ClientApi {
             0xFFFF6347
     };
 
-    private final List<Particle3D> particles = new ArrayList<>();
-    private final List<TotemEmitter> totemEmitters = new ArrayList<>();
+    // Packet callbacks can enqueue effects while the render thread iterates these collections.
+    private final List<Particle3D> particles = Collections.synchronizedList(new ArrayList<>());
+    private final List<TotemEmitter> totemEmitters = Collections.synchronizedList(new ArrayList<>());
     private float walkParticleAccumulator;
 
     private final ModeElement mode = new ModeElement("Режим", () -> true)
@@ -183,24 +185,28 @@ public class Particles extends Module implements ClientApi {
             handleProjectileParticles();
         }
 
-        Iterator<TotemEmitter> emitterIterator = totemEmitters.iterator();
-        while (emitterIterator.hasNext()) {
-            TotemEmitter emitter = emitterIterator.next();
-            emitter.tick();
+        synchronized (totemEmitters) {
+            Iterator<TotemEmitter> emitterIterator = totemEmitters.iterator();
+            while (emitterIterator.hasNext()) {
+                TotemEmitter emitter = emitterIterator.next();
+                emitter.tick();
 
-            if (emitter.isAlive()) {
-                spawnTotemParticlesBurst(emitter.getEntity(), emitter.getProgress());
-            } else {
-                emitterIterator.remove();
+                if (emitter.isAlive()) {
+                    spawnTotemParticlesBurst(emitter.getEntity(), emitter.getProgress());
+                } else {
+                    emitterIterator.remove();
+                }
             }
         }
 
-        Iterator<Particle3D> iterator = particles.iterator();
-        while (iterator.hasNext()) {
-            Particle3D p = iterator.next();
-            p.update();
-            if (p.isDead()) {
-                iterator.remove();
+        synchronized (particles) {
+            Iterator<Particle3D> iterator = particles.iterator();
+            while (iterator.hasNext()) {
+                Particle3D p = iterator.next();
+                p.update();
+                if (p.isDead()) {
+                    iterator.remove();
+                }
             }
         }
     }
@@ -408,7 +414,11 @@ public class Particles extends Module implements ClientApi {
         VertexConsumerProvider.Immediate immediate = mc.getBufferBuilders().getEntityVertexConsumers();
         float partialTicks = event.getTickCounter().getTickProgress(true);
 
-        for (Particle3D p : particles) {
+        List<Particle3D> renderSnapshot;
+        synchronized (particles) {
+            renderSnapshot = new ArrayList<>(particles);
+        }
+        for (Particle3D p : renderSnapshot) {
             p.render(stack, immediate, GLOW_SIZE, partialTicks);
         }
 
