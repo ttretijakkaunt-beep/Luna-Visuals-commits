@@ -9,8 +9,10 @@ import dev.luna.visuals.modules.HitFx;
 import dev.luna.visuals.modules.InfoHud;
 import dev.luna.visuals.modules.InterfaceModule;
 import dev.luna.visuals.modules.Keystrokes;
+import dev.luna.visuals.modules.KeybindHud;
 import dev.luna.visuals.modules.MovementTrail;
 import dev.luna.visuals.modules.PlacementFx;
+import dev.luna.visuals.modules.PotionHud;
 import dev.luna.visuals.modules.SwordTrail;
 import dev.luna.visuals.modules.TargetEsp;
 import dev.luna.visuals.modules.Watermark;
@@ -43,7 +45,9 @@ public final class ModuleManager {
 		MODULES.add(new Watermark());
 		MODULES.add(new InfoHud());
 		MODULES.add(new Keystrokes());
+		MODULES.add(new KeybindHud());
 		MODULES.add(new ArmorHud());
+		MODULES.add(new PotionHud());
 		// Client
 		MODULES.add(new InterfaceModule());
 
