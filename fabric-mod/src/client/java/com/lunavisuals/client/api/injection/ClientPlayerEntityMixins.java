@@ -9,15 +9,10 @@ import com.lunavisuals.client.api.nullcry.events.core.input.MotionEvent;
 import com.lunavisuals.client.api.nullcry.events.core.input.MoveEvent;
 import com.lunavisuals.client.api.nullcry.events.core.input.PostMotionEvent;
 import com.lunavisuals.client.api.nullcry.events.core.network.UpdateEvent;
-import com.lunavisuals.client.api.nullcry.events.core.other.NoPushEvent;
-import com.lunavisuals.client.api.nullcry.events.core.other.UsingItemEvent;
-import com.lunavisuals.client.api.nullcry.events.types.EventType;
 import com.lunavisuals.client.component.core.inventory.PlayerInventoryComponent;
 import com.lunavisuals.client.modules.core.combat.killaura.rotation.RotationController;
 import com.lunavisuals.client.modules.core.combat.killaura.rotation.RaytracingUtil;
 import com.lunavisuals.client.modules.core.misc.LockSlot;
-import com.lunavisuals.client.modules.core.movement.NoSlow;
-import com.lunavisuals.client.modules.core.movement.Sprint;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.input.Input;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
@@ -35,7 +30,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.lwjgl.glfw.GLFW;
 
 @Mixin(ClientPlayerEntity.class)
@@ -117,32 +111,6 @@ public abstract class ClientPlayerEntityMixins extends AbstractClientPlayerEntit
     @Redirect(method = "getCrosshairTarget(Lnet/minecraft/entity/Entity;DDF)Lnet/minecraft/util/hit/HitResult;", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/Entity;getRotationVec(F)Lnet/minecraft/util/math/Vec3d;"))
     private static Vec3d hookCrosshairRotationVector(Entity instance, float tickDelta) {
         return RotationController.INSTANCE.getRotation().toVector();
-    }
-
-    @Inject(method = "isBlockedFromSprinting", at = @At("HEAD"), cancellable = true)
-    public void isBlockedFromSprintingHook(CallbackInfoReturnable<Boolean> cir) {
-        if (Sprint.getInstance().isEnabled() && NoSlow.getInstance().isEnabled()) cir.setReturnValue(false);
-    }
-
-    @ModifyExpressionValue(method = "applyMovementSpeedFactors(Lnet/minecraft/util/math/Vec2f;)Lnet/minecraft/util/math/Vec2f;", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/network/ClientPlayerEntity;isUsingItem()Z"))
-    private boolean usingItemHook(boolean original) {
-        if (original) {
-            UsingItemEvent event = new UsingItemEvent(EventType.ON);
-            EventManager.call(event);
-            if (event.isCancelled()) return false;
-            Sprint.getInstance().tickStop = 1;
-        }
-        return original;
-    }
-
-    @Inject(method = "pushOutOfBlocks", at = @At("HEAD"), cancellable = true)
-    public void onPushOutOfBlocks(double x, double z, CallbackInfo callbackInfo) {
-        NoPushEvent noPushEvent = new NoPushEvent(NoPushEvent.CollisionEnum.Blocks);
-        EventManager.call(noPushEvent);
-
-        if (noPushEvent.isCancelled()) {
-            callbackInfo.cancel();
-        }
     }
 
     @Inject(method = "closeHandledScreen", at = @At("HEAD"), cancellable = true)
