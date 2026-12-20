@@ -1,0 +1,30 @@
+package com.lunavisuals.client.settings;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonPrimitive;
+
+public class BooleanSetting extends Setting<Boolean> {
+	public BooleanSetting(String name, boolean defaultValue) {
+		super(name, defaultValue);
+	}
+
+	public void toggle() {
+		this.value = !this.value;
+	}
+
+	public boolean isOn() {
+		return this.value;
+	}
+
+	@Override
+	public JsonElement toJson() {
+		return new JsonPrimitive(value);
+	}
+
+	@Override
+	public void fromJson(JsonElement element) {
+		if (element != null && element.isJsonPrimitive() && element.getAsJsonPrimitive().isBoolean()) {
+			this.value = element.getAsBoolean();
+		}
+	}
+}

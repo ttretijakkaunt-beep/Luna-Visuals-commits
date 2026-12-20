@@ -12,7 +12,7 @@
 	"environment": "client",
 	"entrypoints": {
 		"client": [
-			"dev.luna.visuals.LunaVisuals"
+			"com.lunavisuals.client.LunaVisuals"
 		]
 	},
 	"depends": {

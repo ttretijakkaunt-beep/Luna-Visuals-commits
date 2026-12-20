@@ -2,6 +2,12 @@ name: Build Windows installer
 
 on:
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: Publish the built EXE and Fabric JAR to the release
+        required: false
+        default: false
+        type: boolean
   push:
     branches:
       - main
@@ -81,6 +87,7 @@ jobs:
           }
 
       - name: Publish installer to GitHub Releases
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_release }}
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
