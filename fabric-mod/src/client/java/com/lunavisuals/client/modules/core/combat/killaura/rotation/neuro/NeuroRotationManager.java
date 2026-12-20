@@ -9,7 +9,6 @@ import com.lunavisuals.client.api.nullcry.events.core.game.TickEvent;
 import com.lunavisuals.client.api.nullcry.events.core.player.PlayerAttackEvent;
 import com.lunavisuals.client.api.nullcry.helper.math.MathUtil;
 import com.lunavisuals.client.api.nullcry.helper.other.Console;
-import com.lunavisuals.client.modules.core.combat.KillAura;
 import com.lunavisuals.client.modules.core.combat.killaura.rotation.Angle;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.entity.Entity;
@@ -64,7 +63,6 @@ public class NeuroRotationManager implements ClientApi {
     private boolean recording;
     private boolean playing;
     private boolean snapOnlyOnAttack;
-    private boolean recordingPausedByKillAura;
     private int playbackIndex;
     private long playbackLastUpdateMs;
     private long playbackSampleElapsedMs;
@@ -132,7 +130,6 @@ public class NeuroRotationManager implements ClientApi {
         }
 
         recording = true;
-        recordingPausedByKillAura = false;
         recordingProfileName = validatedName;
         recordingSamples.clear();
         recordingSamples.add(new RotationSample(0.0f, 0.0f));
@@ -159,7 +156,6 @@ public class NeuroRotationManager implements ClientApi {
         }
 
         recording = false;
-        recordingPausedByKillAura = false;
         hasPreviousRotation = false;
         lastSampleTimeMs = 0L;
 
@@ -409,23 +405,6 @@ public class NeuroRotationManager implements ClientApi {
     private synchronized void capturePlayerRotationSample() {
         if (!recording) {
             return;
-        }
-
-        KillAura killAura = KillAura.INSTANCE;
-        if (killAura == null || !killAura.isEnabled()) {
-            recordingPausedByKillAura = true;
-            hasPreviousRotation = false;
-            lastSampleTimeMs = 0L;
-            return;
-        }
-        LivingEntity target = killAura.getTarget();
-        if (target == null || !target.isAlive()) {
-            hasPreviousRotation = false;
-            lastSampleTimeMs = 0L;
-            return;
-        }
-        if (recordingPausedByKillAura) {
-            recordingPausedByKillAura = false;
         }
 
         ClientPlayerEntity player = mc.player;
