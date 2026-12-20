@@ -16,9 +16,12 @@ import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.InteractionResult;
 import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -116,6 +119,26 @@ public class LunaVisuals implements ClientModInitializer {
 			for (Module m : ModuleManager.all()) {
 				if (m.isEnabled()) m.onTick(mc);
 			}
+		});
+
+		// Реальные игровые события: удар по сущности и использование предмета на блоке.
+		AttackEntityCallback.EVENT.register((player, level, hand, entity, hitResult) -> {
+			Minecraft mc = Minecraft.getInstance();
+			if (level.isClientSide() && player == mc.player) {
+				for (Module m : ModuleManager.all()) {
+					if (m.isEnabled()) m.onAttack(mc, entity);
+				}
+			}
+			return InteractionResult.PASS;
+		});
+		UseBlockCallback.EVENT.register((player, level, hand, hitResult) -> {
+			Minecraft mc = Minecraft.getInstance();
+			if (level.isClientSide() && player == mc.player) {
+				for (Module m : ModuleManager.all()) {
+					if (m.isEnabled()) m.onUseBlock(mc, hitResult, hand);
+				}
+			}
+			return InteractionResult.PASS;
 		});
 
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, mc) -> {

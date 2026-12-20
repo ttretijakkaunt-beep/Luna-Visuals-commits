@@ -5,6 +5,7 @@ import dev.luna.visuals.modules.ArmorHud;
 import dev.luna.visuals.modules.BlockOverlay;
 import dev.luna.visuals.modules.CrosshairModule;
 import dev.luna.visuals.modules.FullBright;
+import dev.luna.visuals.modules.HitFx;
 import dev.luna.visuals.modules.InfoHud;
 import dev.luna.visuals.modules.InterfaceModule;
 import dev.luna.visuals.modules.Keystrokes;
@@ -34,6 +35,7 @@ public final class ModuleManager {
 		MODULES.add(new MovementTrail());
 		MODULES.add(new PlacementFx());
 		MODULES.add(new SwordTrail());
+		MODULES.add(new HitFx());
 		MODULES.add(new TargetEsp());
 		MODULES.add(new BlockOverlay());
 		MODULES.add(new AmbienceEye());

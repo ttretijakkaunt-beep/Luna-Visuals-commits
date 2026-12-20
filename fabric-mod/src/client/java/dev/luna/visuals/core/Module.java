@@ -5,6 +5,9 @@ import dev.luna.visuals.gui.Notifications;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.BlockHitResult;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -121,5 +124,13 @@ public abstract class Module {
 
 	/** Вызывается при выходе из мира / закрытии клиента. */
 	public void onShutdown(Minecraft mc) {
+	}
+
+	/** Клиент ударил сущность (вызывается только у включённых модулей). */
+	public void onAttack(Minecraft mc, Entity target) {
+	}
+
+	/** Клиент использует предмет на блоке, например ставит блок (только у включённых модулей). */
+	public void onUseBlock(Minecraft mc, BlockHitResult hit, InteractionHand hand) {
 	}
 }

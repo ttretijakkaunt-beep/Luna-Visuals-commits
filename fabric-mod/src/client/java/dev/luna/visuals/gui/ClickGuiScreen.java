@@ -168,6 +168,10 @@ public class ClickGuiScreen extends Screen {
 			return true;
 		}
 
+		if (key == GLFW.GLFW_KEY_RIGHT_SHIFT) {
+			this.onClose();
+			return true;
+		}
 		return super.keyPressed(event);
 	}
 

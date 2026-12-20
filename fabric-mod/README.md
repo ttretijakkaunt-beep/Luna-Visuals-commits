@@ -4,15 +4,17 @@ The bundled client-side Fabric mod is built from the `LunaVisuals-source.zip` pr
 
 ## Controls and features
 
-- **Right Shift** opens the ClickGUI; Escape closes it.
+- **Right Shift** opens the ClickGUI; Right Shift or Escape closes it.
 - **C** zoom (hold; rebindable in Options → Controls).
 - Click a module with left mouse button to toggle it; right mouse button opens its settings; middle mouse button binds it to a key.
 - Drag panel headers to move panels. Settings, binds, and layout are persisted in `config/lunavisuals.json`.
 - Visual modules include FullBright, Zoom, Crosshair, Watermark, Info HUD, Keystrokes, Armor HUD, and interface/theme controls.
+- In-world cosmetic effects (client-side particles only, gameplay is not changed): **Trails** while moving, **Sword Trail** while attacking, **Hit FX** (burst on every hit you land and a bigger one on a kill), **Placement FX** (effect where you place a block).
+- HUD cards: Target ESP (only the entity under the crosshair), Block Overlay, Ambience: Eye.
 
 ## Build
 
-Requires JDK 21 and network access to Fabric Maven, Maven Central, and Gradle Plugin Portal.
+Requires JDK 21 (CI uses 25) and network access to Fabric Maven, Maven Central, and Gradle Plugin Portal.
 
 ```powershell
 .\gradlew.bat build
