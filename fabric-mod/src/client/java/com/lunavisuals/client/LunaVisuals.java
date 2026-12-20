@@ -16,7 +16,6 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
@@ -155,8 +154,6 @@ public class LunaVisuals implements ClientModInitializer {
 	}
 
 	private void registerEvents() {
-		WorldRenderEvents.AFTER_ENTITIES.register(EntityHighlights::renderVisibleEntities);
-		WorldRenderEvents.AFTER_ENTITIES.register(BlockOutline::renderTargetBlock);
 
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
 			boolean inGame = mc.player != null && mc.level != null;
