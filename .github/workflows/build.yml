@@ -86,6 +86,17 @@ jobs:
             exit $buildExitCode
           }
 
+      - name: Upload installer artifacts for testing
+        uses: actions/upload-artifact@v4
+        with:
+          name: luna-visuals-installer-${{ github.sha }}
+          path: |
+            release/Luna-Visuals-Client-Setup-*.exe
+            fabric-mod/build/libs/luna-visuals-fabric-*.jar
+            build-assets/fabric-api.jar
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Publish installer to GitHub Releases
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_release }}
         shell: pwsh
