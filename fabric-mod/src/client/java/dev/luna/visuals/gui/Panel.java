@@ -34,9 +34,18 @@ final class Panel {
 		this.openAnim = state.collapsed ? 0f : 1f;
 	}
 
+	private List<ModuleButton> visibleButtons() {
+		if (ClickGuiScreen.searchQuery.isBlank()) return buttons;
+		List<ModuleButton> filtered = new ArrayList<>();
+		for (ModuleButton button : buttons) {
+			if (ClickGuiScreen.matchesSearch(button.module)) filtered.add(button);
+		}
+		return filtered;
+	}
+
 	private int contentHeight() {
 		int h = 0;
-		for (ModuleButton b : buttons) h += b.height();
+		for (ModuleButton b : visibleButtons()) h += b.height();
 		return h;
 	}
 
@@ -47,7 +56,8 @@ final class Panel {
 
 	void clamp(int screenW, int screenH) {
 		state.x = Math.max(2, Math.min(screenW - W - 2, state.x));
-		state.y = Math.max(2, Math.min(screenH - HEADER_H - 2, state.y));
+		// Оставляем свободную полосу под заголовок и поле поиска.
+		state.y = Math.max(54, Math.min(screenH - HEADER_H - 2, state.y));
 	}
 
 	void render(GuiGraphics g, int mx, int my, float dt, float a, int screenW, int screenH) {
@@ -79,7 +89,7 @@ final class Panel {
 			int top = y + HEADER_H;
 			g.enableScissor(x, top, x + W, top + visible);
 			int cy = top;
-			for (ModuleButton b : buttons) {
+			for (ModuleButton b : visibleButtons()) {
 				b.render(g, x, cy, W, mx, my, dt, a);
 				cy += b.height();
 			}
@@ -103,7 +113,7 @@ final class Panel {
 			return true;
 		}
 		if (!state.collapsed && openAnim > 0.5f) {
-			for (ModuleButton b : buttons) {
+			for (ModuleButton b : visibleButtons()) {
 				if (b.mouseClicked(mx, my, button)) return true;
 			}
 		}

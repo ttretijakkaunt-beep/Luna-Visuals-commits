@@ -9,9 +9,15 @@ import dev.luna.visuals.settings.NumberSetting;
 public class InterfaceModule extends Module {
 	private static InterfaceModule instance;
 
-	private static final String[] NAMES = {"Violet", "Orchid", "Indigo", "Amethyst"};
-	private static final int[] MAIN = {0xFF9B5CFF, 0xFFD65CFF, 0xFF7280FF, 0xFFB794F6};
-	private static final int[] DARK = {0xFF5B21B6, 0xFF7E22CE, 0xFF3730A3, 0xFF6B46C1};
+	private static final String[] NAMES = {"Violet", "Orchid", "Indigo", "Amethyst", "Aurora", "Rose", "Amber", "Mint"};
+	private static final int[] MAIN = {
+			0xFF9B5CFF, 0xFFD65CFF, 0xFF7280FF, 0xFFB794F6,
+			0xFF42D6C5, 0xFFFF718E, 0xFFFFC36B, 0xFF5DD6C0
+	};
+	private static final int[] DARK = {
+			0xFF5B21B6, 0xFF7E22CE, 0xFF3730A3, 0xFF6B46C1,
+			0xFF087F78, 0xFFBE3455, 0xFFB45309, 0xFF0F766E
+	};
 
 	private final ModeSetting accent = add(new ModeSetting("Accent", "Violet", NAMES));
 	private final NumberSetting dim = add(new NumberSetting("Background dim", 55, 0, 90, 5));

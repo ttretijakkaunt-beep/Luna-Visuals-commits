@@ -26,6 +26,7 @@ public class ClickGuiScreen extends Screen {
 	static Module hoveredModule;
 
 	private final List<Panel> panels = new ArrayList<>();
+	static String searchQuery = "";
 	private float openAnim;
 	private long lastNanos = System.nanoTime();
 
@@ -37,6 +38,7 @@ public class ClickGuiScreen extends Screen {
 	protected void init() {
 		panels.clear();
 		bindingModule = null;
+		searchQuery = "";
 
 		Category[] categories = Category.values();
 		int total = categories.length * Panel.W + (categories.length - 1) * GAP;
@@ -46,12 +48,27 @@ public class ClickGuiScreen extends Screen {
 			Panel panel = new Panel(categories[i]);
 			if (!panel.state.placed) {
 				panel.state.x = startX + i * (Panel.W + GAP);
-				panel.state.y = 34;
+				panel.state.y = 58;
 				panel.state.placed = true;
 			}
 			panel.clamp(this.width, this.height);
 			panels.add(panel);
 		}
+	}
+
+	static boolean matchesSearch(Module module) {
+		if (searchQuery.isBlank()) return true;
+		String query = searchQuery.toLowerCase(java.util.Locale.ROOT);
+		return module.getName().toLowerCase(java.util.Locale.ROOT).contains(query)
+				|| module.getDescription().toLowerCase(java.util.Locale.ROOT).contains(query);
+	}
+
+	private int matchingModuleCount() {
+		int count = 0;
+		for (Module module : dev.luna.visuals.core.ModuleManager.all()) {
+			if (matchesSearch(module)) count++;
+		}
+		return count;
 	}
 
 	@Override
@@ -86,6 +103,23 @@ public class ClickGuiScreen extends Screen {
 		Render2D.gradientText(g, brand, (this.width - bw) / 2, 12, Theme.mulAlpha(Theme.accent(), a), Theme.mulAlpha(0xFFE6D8FF, a), true);
 		Render2D.rect(g, this.width / 2 - 28, 24, 56, 1, Theme.mulAlpha(Theme.accent(), a));
 
+		// Быстрый поиск по названию и описанию — вдохновлён Spotlight-поиском LynxWave.
+		int searchW = Math.min(260, Math.max(180, this.width - 24));
+		int searchX = (this.width - searchW) / 2;
+		int searchY = 31;
+		Render2D.roundRect(g, searchX, searchY, searchW, 18, 4, Theme.mulAlpha(0xE70B0714, a));
+		Render2D.outline(g, searchX, searchY, searchW, 18,
+				Theme.mulAlpha(Theme.withAlpha(searchQuery.isEmpty() ? Theme.TEXT_DIM : Theme.accent(), 0xA0), a));
+		String searchLabel = searchQuery.isEmpty() ? "Поиск модулей…" : searchQuery;
+		Render2D.text(g, "⌕", searchX + 7, searchY + 5, Theme.mulAlpha(Theme.accent(), a));
+		Render2D.text(g, searchLabel, searchX + 19, searchY + 5,
+				Theme.mulAlpha(searchQuery.isEmpty() ? Theme.TEXT_DIM : Theme.TEXT, a));
+		if (!searchQuery.isEmpty()) {
+			String resultCount = Integer.toString(matchingModuleCount());
+			Render2D.text(g, resultCount, searchX + searchW - Render2D.textWidth(resultCount) - 7,
+					searchY + 5, Theme.mulAlpha(Theme.TEXT_DIM, a), false);
+		}
+
 		for (Panel p : panels) {
 			p.render(g, mouseX, mouseY, dt, a, this.width, this.height);
 		}
@@ -102,7 +136,7 @@ public class ClickGuiScreen extends Screen {
 		}
 
 		// подсказки внизу
-		String hint = "LMB toggle  |  RMB settings  |  MMB bind  |  Drag header to move  |  ESC close";
+		String hint = "Type to search  |  LMB toggle  |  RMB settings  |  MMB bind  |  ESC clear / close";
 		Render2D.centeredText(g, hint, this.width / 2, this.height - 14, Theme.mulAlpha(Theme.TEXT_DIM, a));
 
 		// ожидание клавиши для бинда
@@ -165,6 +199,25 @@ public class ClickGuiScreen extends Screen {
 			}
 			bindingModule = null;
 			ConfigManager.save();
+			return true;
+		}
+
+		if (key == GLFW.GLFW_KEY_BACKSPACE && !searchQuery.isEmpty()) {
+			int end = searchQuery.offsetByCodePoints(searchQuery.length(), -1);
+			searchQuery = searchQuery.substring(0, end);
+			return true;
+		}
+		if (key == GLFW.GLFW_KEY_ESCAPE && !searchQuery.isEmpty()) {
+			searchQuery = "";
+			return true;
+		}
+		if (key == GLFW.GLFW_KEY_SPACE) {
+			searchQuery += " ";
+			return true;
+		}
+		String typed = GLFW.glfwGetKeyName(key, 0);
+		if (typed != null && typed.length() == 1 && Character.isLetterOrDigit(typed.charAt(0)) && searchQuery.length() < 32) {
+			searchQuery += typed.toLowerCase(java.util.Locale.ROOT);
 			return true;
 		}
 
