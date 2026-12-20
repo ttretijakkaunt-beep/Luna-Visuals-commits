@@ -1,218 +1,299 @@
 package com.lunavisuals.client;
 
-import com.mojang.blaze3d.platform.InputConstants;
-import com.lunavisuals.client.core.ConfigManager;
-import com.lunavisuals.client.core.Module;
-import com.lunavisuals.client.core.ModuleManager;
-import com.lunavisuals.client.gui.ClickGuiScreen;
-import com.lunavisuals.client.gui.Notifications;
-import com.lunavisuals.client.modules.CrosshairModule;
-import com.lunavisuals.client.modules.EntityHighlights;
-import com.lunavisuals.client.modules.BlockOutline;
-import com.lunavisuals.client.modules.Zoom;
-import com.lunavisuals.client.util.Fps;
-import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
-import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
-import net.fabricmc.fabric.api.event.player.UseBlockCallback;
-import net.minecraft.client.KeyMapping;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.ChatScreen;
-import net.minecraft.resources.Identifier;
-import net.minecraft.world.InteractionResult;
+import com.lunavisuals.client.api.nullcry.ClientApi;
+import com.lunavisuals.client.api.nullcry.ClientInfo;
+import com.lunavisuals.client.api.nullcry.cmdHelper.ConsoleLogger;
+import com.lunavisuals.client.api.nullcry.cmdHelper.MinecraftLogger;
+import com.lunavisuals.client.api.nullcry.cmdHelper.MultiLogger;
+import com.lunavisuals.client.api.nullcry.cmdHelper.interfaces.CommandDispatcher;
+import com.lunavisuals.client.api.nullcry.cmdHelper.interfaces.Logger;
+import com.lunavisuals.client.api.nullcry.cmdHelper.managers.configuration.ConfigurationManager;
+import com.lunavisuals.client.api.nullcry.cmdHelper.managers.dragHandler.DraggableManager;
+import com.lunavisuals.client.api.nullcry.cmdHelper.managers.friend.FriendManager;
+import com.lunavisuals.client.api.nullcry.cmdHelper.managers.macro.MacroManager;
+import com.lunavisuals.client.api.nullcry.cmdHelper.managers.staff.StaffManager;
+import com.lunavisuals.client.api.nullcry.cmdHelper.managers.staffPrefix.StaffPrefixManager;
+import com.lunavisuals.client.api.nullcry.events.PriorityEventBus;
+import com.lunavisuals.client.api.nullcry.events.core.input.KeyBindEvent;
+import com.lunavisuals.client.api.nullcry.helper.client.server.ServerUtils;
+import com.lunavisuals.client.api.nullcry.helper.other.Console;
+import com.lunavisuals.client.api.nullcry.modules.ModuleManager;
+import com.lunavisuals.client.api.nullcry.modules.listener.ListenerRepository;
+import com.lunavisuals.client.api.nullcry.uiClient.altManager.AltConfiguration;
+import com.lunavisuals.client.api.nullcry.uiClient.altManager.AltScreenManager;
+import com.lunavisuals.client.api.nullcry.uiClient.autobuy.settings.AutoBuyConfig;
+import com.lunavisuals.client.api.nullcry.uiClient.clickGui.ClickGuiScreen;
+import com.lunavisuals.client.api.nullcry.uiClient.notification.NotificationManager;
+import com.lunavisuals.client.cmd.core.Cmd_Initializer;
+import com.lunavisuals.client.component.ComponentManager;
+import com.lunavisuals.client.modules.core.combat.killaura.attack.AttackPerpetrator;
+import com.lunavisuals.client.modules.core.combat.killaura.attack.IdealHitUtil;
+import com.lunavisuals.client.modules.core.combat.killaura.rotation.neuro.NeuroRotationManager;
+import com.lunavisuals.other.DiscordManager;
+import com.lunavisuals.other.customUser.ProfileType;
+import com.lunavisuals.other.customUser.UserProfile;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.Setter;
+import lombok.experimental.FieldDefaults;
+import net.fabricmc.api.ModInitializer;
+import net.minecraft.client.session.Session;
+import net.minecraft.network.packet.Packet;
+import net.minecraft.util.Uuids;
 import org.lwjgl.glfw.GLFW;
-import org.lwjgl.system.MemoryStack;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
-import java.nio.DoubleBuffer;
-import java.util.HashMap;
-import java.util.Map;
 
-public class LunaVisuals implements ClientModInitializer {
-	public static final String MOD_ID = "luna_visuals";
-	public static final Logger LOGGER = LoggerFactory.getLogger("LunaVisuals");
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
 
-	/** Открывает ClickGUI клавишей Right Shift (переназначается в Controls → Luna Visuals). */
-	public static KeyMapping openGuiKey;
-	/** Зум (удерживать). */
-	public static KeyMapping zoomKey;
+/**
+ * я Anon1mysxd у тоесть ебать крутой тг мой Anon1mysxd
+ */
+@Getter
+@FieldDefaults(level = AccessLevel.PRIVATE)
+public class LunaVisuals implements ModInitializer, ClientApi {
+    public final BuildType mode = BuildType.DEVELOPMENT;
+    public static final List<String> customServer = List.of(
+            "FunTime:mc.funtime.su",
+            "HolyWorld:start.holyworld.ru",
+            "ReallyWorld:mc.reallyworld.ru",
+            "SpookyTime:spookytime.net",
+            "MetaHVH:mc.metahvh.space"
+    );
 
-	private static final Map<Module, Boolean> BIND_STATE = new HashMap<>();
-	private Module draggedHudWidget;
-	private double dragOffsetX;
-	private double dragOffsetY;
-	private boolean leftMouseWasDown;
+    public static ArrayList<Packet<?>> silentPackets = new ArrayList<>();
 
-	@Override
-	public void onInitializeClient() {
-		ModuleManager.init();
-		ModuleManager.get(Zoom.class).setEnabledSilently(true);
-		ConfigManager.load();
+    // ДА Я ГЕНИЙ СУКААААА, СОСИТЕ mojang..
+    @Getter public static float tickTimer = 1.0f;
+    @Getter public static float jumpTicks = 0.02F;
 
-		registerKeys();
-		registerHud();
-		registerEvents();
+    @Getter @Setter private volatile boolean isFocusedRender = false;
 
-		LOGGER.info("Luna Visuals loaded: {} modules", ModuleManager.all().size());
-	}
+    public boolean customTitles() {
+        return true;
+    }
 
-	private void registerKeys() {
-		KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "main"));
+    public boolean cryptEnabled() {
+        return mode == BuildType.BUILD;
+    }
 
-		openGuiKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
-				"key.luna_visuals.open_gui", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, category));
-		zoomKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
-				"key.luna_visuals.zoom", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_C, category));
-	}
+    public boolean development() {
+        return mode == BuildType.DEVELOPMENT;
+    }
 
-	private void registerHud() {
-		// Свой прицел вместо ванильного (ванильный рисуется, если модуль выключен).
-		HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, original -> (graphics, delta) -> {
-			CrosshairModule crosshair = ModuleManager.get(CrosshairModule.class);
-			if (crosshair.isEnabled()) {
-				crosshair.renderCrosshair(graphics, Minecraft.getInstance());
-			} else {
-				original.render(graphics, delta);
-			}
-		});
+    @Getter private static LunaVisuals instance;
+    final PriorityEventBus eventBus = new PriorityEventBus();
+    final Logger loggerCMD = new MultiLogger(List.of(new ConsoleLogger(), new MinecraftLogger()));
 
-		// Всё остальное рисуем поверх HUD (скрывается по F1, как и ваниль).
-		HudElementRegistry.attachElementAfter(VanillaHudElements.SUBTITLES,
-				Identifier.fromNamespaceAndPath(MOD_ID, "hud"), (graphics, delta) -> {
-					Minecraft mc = Minecraft.getInstance();
-					Fps.frame();
-					if (mc.player == null) return;
+    final File clientDir = new File(mc.runDirectory + "\\LunaVisuals");
+    final File filesDir = new File(clientDir, "files");
 
-					float dt = Fps.delta();
-					for (Module m : ModuleManager.all()) {
-						if (!m.isEnabled()) continue;
-						m.onFrame(mc, dt);
-						m.onHud(graphics, delta, mc);
-					}
-					Notifications.render(graphics);
-				});
-	}
+    ClientInfo clientInfo;
+    UserProfile userProfile;
+    DiscordManager discordManager;
 
-	private void updateHudDragging(Minecraft mc) {
-		if (!(mc.screen instanceof ChatScreen) || mc.player == null) {
-			if (draggedHudWidget != null) {
-				ConfigManager.save();
-				draggedHudWidget = null;
-			}
-			leftMouseWasDown = false;
-			return;
-		}
+    ConfigurationManager configurationManager;
+    AltConfiguration altConfiguration;
+    DraggableManager draggableManager;
+    FriendManager friendManager;
+    MacroManager macroManager;
+    StaffManager staffManager;
+    StaffPrefixManager staffPrefixManager;
 
-		long windowHandle = mc.getWindow().handle();
-		boolean leftDown = GLFW.glfwGetMouseButton(windowHandle, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
-		try (MemoryStack stack = MemoryStack.stackPush()) {
-			DoubleBuffer cursorX = stack.mallocDouble(1);
-			DoubleBuffer cursorY = stack.mallocDouble(1);
-			GLFW.glfwGetCursorPos(windowHandle, cursorX, cursorY);
-			var window = mc.getWindow();
-			double scaleX = (double) window.getGuiScaledWidth() / Math.max(1, window.getScreenWidth());
-			double scaleY = (double) window.getGuiScaledHeight() / Math.max(1, window.getScreenHeight());
-			double mouseX = cursorX.get(0) * scaleX;
-			double mouseY = cursorY.get(0) * scaleY;
-			int screenWidth = window.getGuiScaledWidth();
-			int screenHeight = window.getGuiScaledHeight();
+    ModuleManager moduleManager;
+    ComponentManager componentManager;
 
-			if (leftDown && !leftMouseWasDown && draggedHudWidget == null) {
-				var modules = ModuleManager.all();
-				for (int i = modules.size() - 1; i >= 0; i--) {
-					Module module = modules.get(i);
-					if (!module.isEnabled() || !module.isHudDraggable()) continue;
-					int width = module.getHudWidth(mc);
-					int height = module.getHudHeight(mc);
-					if (width <= 0 || height <= 0) continue;
-					int x = module.hudX(module.getDefaultHudX(screenWidth, mc), screenWidth, mc);
-					int y = module.hudY(module.getDefaultHudY(screenHeight, mc), screenHeight, mc);
-					if (mouseX >= x && mouseX <= x + width && mouseY >= y && mouseY <= y + height) {
-						draggedHudWidget = module;
-						dragOffsetX = mouseX - x;
-						dragOffsetY = mouseY - y;
-						break;
-					}
-				}
-			}
+    CommandDispatcher commandDispatcher;
+    Cmd_Initializer cmdInitializer;
 
-			if (leftDown && draggedHudWidget != null) {
-				draggedHudWidget.setHudPosition((int) Math.round(mouseX - dragOffsetX),
-						(int) Math.round(mouseY - dragOffsetY), screenWidth, screenHeight, mc);
-			} else if (!leftDown && leftMouseWasDown && draggedHudWidget != null) {
-				ConfigManager.save();
-				draggedHudWidget = null;
-			}
-		}
-		leftMouseWasDown = leftDown;
-	}
+    ClickGuiScreen clickGuiScreen;
+    AltScreenManager altScreenManager;
+    NotificationManager notificationManager;
 
-	private void registerEvents() {
+    ListenerRepository listenerRepository;
+    ServerUtils serverUtils;
+    AttackPerpetrator attackPerpetrator;
+    IdealHitUtil idealHitUtil;
+    NeuroRotationManager neuroRotationManager;
 
-		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
-			boolean inGame = mc.player != null && mc.level != null;
-			updateHudDragging(mc);
+    public LunaVisuals()  {
+     //   if (!HwidVerifier.check()) {
+          //  mc.scheduleStop();
+          //  return;
+       // }
+        instance = this;
+        createDirectories();
+        init();
+        eventBus.register(this);
+    }
 
-			while (openGuiKey.consumeClick()) {
-				if (!inGame) continue;
-				if (mc.screen instanceof ClickGuiScreen) mc.setScreen(null);
-				else if (mc.screen == null) mc.setScreen(new ClickGuiScreen());
-			}
-			if (!inGame) return;
+    private void createDirectories() {
+        if (!clientDir.exists()) clientDir.mkdirs();
+        if (!filesDir.exists()) filesDir.mkdirs();
+    }
 
-			// Бинды модулей (клавиатура), работают только без открытых экранов.
-			if (mc.screen == null) {
-				long window = mc.getWindow().handle();
-				for (Module m : ModuleManager.all()) {
-					int bind = m.getBind();
-					if (bind < 0 || !m.isTogglable()) continue;
-					boolean down = GLFW.glfwGetKey(window, bind) == GLFW.GLFW_PRESS;
-					Boolean was = BIND_STATE.put(m, down);
-					if (down && (was == null || !was)) {
-						m.toggle();
-						ConfigManager.save();
-					}
-				}
-			}
+    public void init() {
+        try {
+            initClientServices();
+            registerManagers();
+            initModules();
+            initListeners();
+            initScreens();
+            initCMD();
+            initManagers();
+            this.clickGuiScreen = new ClickGuiScreen();
+            idealHitUtil = new IdealHitUtil();
+        } catch (Throwable t) {
+            System.err.println("[LunaVisuals] Init failed:");
+            t.printStackTrace();
+            Throwable c = t.getCause();
+            while (c != null) {
+                System.err.println("Caused by:");
+                c.printStackTrace();
+                c = c.getCause();
+            }
+            throw t;
+        }
+    }
+    private static List<String> find(String url) {
+        ArrayList<String> uuids = new ArrayList<String>();
+        try {
+            HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
+            connection.setRequestMethod("GET");
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getInputStream()));) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    uuids.add(line.trim());
+                }
+            }
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+        return uuids;
+    }
 
-			for (Module m : ModuleManager.all()) {
-				if (m.isEnabled()) m.onTick(mc);
-			}
-		});
+    void initClientServices() {
+        clientInfo = new ClientInfo("LunaVisuals", "1.6.8", "/assets/luna_visuals/", mode == BuildType.BUILD ? ClientInfo.BuildType.Beta : ClientInfo.BuildType.Private);
+        userProfile = ProfileType.Developer.createProfile();
+        discordManager = new DiscordManager();
+        discordManager.start();
+    }
 
-		// Реальные игровые события: удар по сущности и использование предмета на блоке.
-		AttackEntityCallback.EVENT.register((player, level, hand, entity, hitResult) -> {
-			Minecraft mc = Minecraft.getInstance();
-			if (level.isClientSide() && player == mc.player) {
-				for (Module m : ModuleManager.all()) {
-					if (m.isEnabled()) m.onAttack(mc, entity);
-				}
-			}
-			return InteractionResult.PASS;
-		});
-		UseBlockCallback.EVENT.register((player, level, hand, hitResult) -> {
-			Minecraft mc = Minecraft.getInstance();
-			if (level.isClientSide() && player == mc.player) {
-				for (Module m : ModuleManager.all()) {
-					if (m.isEnabled()) m.onUseBlock(mc, hitResult, hand);
-				}
-			}
-			return InteractionResult.PASS;
-		});
+    void registerManagers() {
+        configurationManager = new ConfigurationManager();
+        altConfiguration = new AltConfiguration();
+        draggableManager = new DraggableManager();
+        friendManager = new FriendManager();
+        macroManager = new MacroManager();
+        staffManager = new StaffManager();
+        staffPrefixManager = new StaffPrefixManager();
 
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, mc) -> {
-			for (Module m : ModuleManager.all()) m.onShutdown(mc);
-		});
+        attackPerpetrator = new AttackPerpetrator();
+        serverUtils = new ServerUtils();
+        neuroRotationManager = new NeuroRotationManager();
+    }
 
-		ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> {
-			for (Module m : ModuleManager.all()) m.onShutdown(mc);
-			ConfigManager.save();
-		});
-	}
+
+
+    void initModules() {
+        moduleManager = new ModuleManager();
+        moduleManager.init();
+        componentManager = new ComponentManager();
+        componentManager.initComponents();
+    }
+
+    void initScreens() {
+        altScreenManager = new AltScreenManager();
+        notificationManager = new NotificationManager();
+    }
+
+    private void initCMD() {
+        cmdInitializer = new Cmd_Initializer(mc, loggerCMD, macroManager, configurationManager);
+        commandDispatcher = cmdInitializer.getCommandDispatcher();
+    }
+
+
+    private void initManagers() {
+        try {
+            configurationManager.init();
+            altConfiguration.init();
+            {
+                String sel = AltConfiguration.getSelected();
+                if (sel != null && !sel.isBlank()) {
+                    String n = sel.trim();
+                    mc.session = new Session(
+                            n,
+                            Uuids.getOfflinePlayerUuid(n),
+                            "0",
+                            Optional.empty(),
+                            Optional.of("offline")
+                    );
+                }
+            }
+
+            friendManager.init();
+            macroManager.init();
+            staffManager.init();
+            staffPrefixManager.init();
+            draggableManager.init();
+            draggableManager.load();
+            AutoBuyConfig.init();
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+    private void initListeners() {
+        listenerRepository = new ListenerRepository();
+        listenerRepository.setup();
+    }
+
+    final KeyBindEvent keyBindEvent = new KeyBindEvent(-1);
+
+    public void keyPressed(int key) {
+        if (key == GLFW.GLFW_KEY_UNKNOWN || key == 0) return;
+        keyBindEvent.setKey(key);
+        eventBus.post(keyBindEvent);
+        macroManager.onKey(key);
+    }
+
+    public static void openLink(String url) {
+        try {
+            String os = System.getProperty("os.name").toLowerCase();
+            if (os.contains("win")) {
+                Runtime.getRuntime().exec("cmd /c start " + url);
+            } else if (os.contains("mac")) {
+                Runtime.getRuntime().exec("open " + url);
+            } else {
+                Runtime.getRuntime().exec("xdg-open " + url);
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+    public enum BuildType {
+        BUILD,
+        DEVELOPMENT
+    }
+
+    public interface DelayHolder {
+        double lumora$getThrowInventoryScreenDelay();
+        void lumora$setThrowInventoryScreenDelay(double value);
+
+        double lumora$getChestScreenDelay();
+        void lumora$setChestScreenDelay(double v);
+    }
+
+    @Override
+    public void onInitialize() {
+        Console.log("Client was successfully initialized");
+    }
 }
