@@ -5,6 +5,7 @@ import com.lunavisuals.client.api.nullcry.helper.entity.EntityRenderStateOwner;
 import com.lunavisuals.client.api.nullcry.ClientApi;
 import com.lunavisuals.client.modules.core.render.Beautifully;
 import com.lunavisuals.client.modules.core.combat.killaura.rotation.RotationController;
+import com.lunavisuals.client.modules.core.render.SeeInvisible;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
 import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.entity.LivingEntity;
@@ -39,6 +40,20 @@ public abstract class LivingEntityRendererMixins implements ClientApi {
     @Inject(method = "render(Lnet/minecraft/client/render/entity/state/LivingEntityRenderState;Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/command/OrderedRenderCommandQueue;Lnet/minecraft/client/render/state/CameraRenderState;)V", at = @At("RETURN"))
     private void onRenderReturn(LivingEntityRenderState renderState, MatrixStack matrices, OrderedRenderCommandQueue queue, CameraRenderState cameraRenderState, CallbackInfo ci) {
         LIVING_RENDER_STATE.remove();
+    }
+
+    @ModifyArg(method = "render(Lnet/minecraft/client/render/entity/state/LivingEntityRenderState;Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/command/OrderedRenderCommandQueue;Lnet/minecraft/client/render/state/CameraRenderState;)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/math/ColorHelper;mix(II)I"), index = 0)
+    private int onModifyInvisibleAlpha(int original) {
+        LivingEntityRenderState renderState = LIVING_RENDER_STATE.get();
+        if (renderState != null && SeeInvisible.INSTANCE.isEnabled() && renderState.invisible && !renderState.invisibleToPlayer) {
+            Float sliderValue = SeeInvisible.INSTANCE.transparency.getValue();
+            if (sliderValue != null) {
+                float clampedValue = MathHelper.clamp(sliderValue, 0.0f, 1.0f);
+                int alpha = MathHelper.clamp(Math.round(clampedValue * 255.0f), 0, 255);
+                return ColorHelper.getArgb(alpha, 255, 255, 255);
+            }
+        }
+        return original;
     }
 
     @Inject(method = "updateRenderState(Lnet/minecraft/entity/LivingEntity;Lnet/minecraft/client/render/entity/state/LivingEntityRenderState;F)V", at = @At("TAIL"))

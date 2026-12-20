@@ -10,6 +10,7 @@ import com.lunavisuals.client.api.nullcry.events.core.world.AspectRatioEvent;
 import com.lunavisuals.client.api.nullcry.helper.client.projection.ProjectionUtil;
 import com.lunavisuals.client.api.nullcry.render.core.Draw3DUtil;
 import com.lunavisuals.client.api.nullcry.render.core.RenderCoreCompat;
+import com.lunavisuals.client.modules.core.combat.NoEntityTrace;
 import com.lunavisuals.client.api.nullcry.render.core.renderers.core.handflame.HandShaderRenderer;
 import com.lunavisuals.client.modules.core.render.CustomWorld;
 import com.lunavisuals.client.modules.core.render.FrameSync;
@@ -26,7 +27,9 @@ import net.minecraft.client.render.RenderTickCounter;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.client.gl.Framebuffer;
 import net.minecraft.client.gl.SimpleFramebuffer;
+import net.minecraft.entity.Entity;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.RotationAxis;
 import org.joml.Matrix4f;
 import org.spongepowered.asm.mixin.Final;
@@ -231,6 +234,18 @@ public abstract class GameRendererMixins {
             Matrix4f matrix4f = new Matrix4f();
             matrix4f.perspective(fovDegrees * 0.01745329238474369F, aspectRatioEvent.getRatio(), 0.05f, getFarPlaneDistance());
             cir.setReturnValue(matrix4f);
+        }
+    }
+
+    @Inject(method = "updateCrosshairTarget", at = @At("TAIL"))
+    private void onUpdateCrosshairTarget(float tickDelta, CallbackInfo ci) {
+        if (NoEntityTrace.INSTANCE.isEnabled()) {
+            Entity camera = client.getCameraEntity();
+            if (camera == null || client.player == null) return;
+            double range = Math.max(client.player.getBlockInteractionRange(), client.player.getEntityInteractionRange());
+            HitResult blockHitResult = camera.raycast(range, tickDelta, false);
+            client.crosshairTarget = blockHitResult;
+            client.targetedEntity = null;
         }
     }
 

@@ -11,6 +11,7 @@ import com.lunavisuals.client.api.nullcry.cmdHelper.StandaloneCommandDispatcher;
 import com.lunavisuals.client.api.nullcry.cmdHelper.interfaces.Command;
 import com.lunavisuals.client.api.nullcry.cmdHelper.interfaces.CommandWithAdvice;
 import com.lunavisuals.client.modules.core.render.Chat;
+import com.lunavisuals.client.modules.core.player.AutoPilot;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ChatInputSuggestor;
@@ -269,6 +270,9 @@ public abstract class ChatInputSuggestorMixins {
 
     @Unique
     private static boolean isClientCommandVisible(String name) {
-        return true;
+        if (!"autopilot".equalsIgnoreCase(name)) {
+            return true;
+        }
+        return AutoPilot.INSTANCE != null && AutoPilot.INSTANCE.isEnabled();
     }
 }

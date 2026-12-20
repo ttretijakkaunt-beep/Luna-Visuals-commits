@@ -2,6 +2,7 @@ package com.lunavisuals.client.cmd.core.cmd_modules;
 
 import com.lunavisuals.client.api.nullcry.cmdHelper.CommandException;
 import com.lunavisuals.client.api.nullcry.cmdHelper.interfaces.*;
+import com.lunavisuals.client.modules.core.player.AutoPilot;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -24,6 +25,11 @@ public class CmdAssists implements Command, CommandWithAdvice {
         if (command == null) {
             throw new CommandException(Formatting.RED + "Нет такой команды.");
         }
+        if ("autopilot".equalsIgnoreCase(commandName)
+                && (AutoPilot.INSTANCE == null || !AutoPilot.INSTANCE.isEnabled())) {
+            throw new CommandException(Formatting.RED + "AutoPilot отключен.");
+        }
+
         if (!(command instanceof CommandWithAdvice commandWithAdvice)) {
             throw new CommandException(Formatting.RED + "К данной команде нет помощи.");
         }
@@ -53,6 +59,12 @@ public class CmdAssists implements Command, CommandWithAdvice {
     public List<String> parametersCommand() {
         return commandProvider.getCommandMap().keySet().stream()
                 .filter(cmdName -> !cmdName.equalsIgnoreCase("assists") && !cmdName.equalsIgnoreCase("help"))
+                .filter(cmdName -> {
+                    if (!"autopilot".equalsIgnoreCase(cmdName)) {
+                        return true;
+                    }
+                    return AutoPilot.INSTANCE != null && AutoPilot.INSTANCE.isEnabled();
+                })
                 .toList();
     }
 }

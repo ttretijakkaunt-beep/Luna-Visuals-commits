@@ -21,10 +21,13 @@ import com.lunavisuals.client.api.nullcry.modules.ModuleManager;
 import com.lunavisuals.client.api.nullcry.modules.listener.ListenerRepository;
 import com.lunavisuals.client.api.nullcry.uiClient.altManager.AltConfiguration;
 import com.lunavisuals.client.api.nullcry.uiClient.altManager.AltScreenManager;
+import com.lunavisuals.client.api.nullcry.uiClient.autobuy.settings.AutoBuyConfig;
 import com.lunavisuals.client.api.nullcry.uiClient.clickGui.ClickGuiScreen;
 import com.lunavisuals.client.api.nullcry.uiClient.notification.NotificationManager;
 import com.lunavisuals.client.cmd.core.Cmd_Initializer;
 import com.lunavisuals.client.component.ComponentManager;
+import com.lunavisuals.client.modules.core.combat.killaura.attack.AttackPerpetrator;
+import com.lunavisuals.client.modules.core.combat.killaura.attack.IdealHitUtil;
 import com.lunavisuals.client.modules.core.combat.killaura.rotation.neuro.NeuroRotationManager;
 import com.lunavisuals.other.DiscordManager;
 import com.lunavisuals.other.customUser.ProfileType;
@@ -116,6 +119,8 @@ public class LunaVisuals implements ModInitializer, ClientApi {
 
     ListenerRepository listenerRepository;
     ServerUtils serverUtils;
+    AttackPerpetrator attackPerpetrator;
+    IdealHitUtil idealHitUtil;
     NeuroRotationManager neuroRotationManager;
 
     public LunaVisuals()  {
@@ -144,6 +149,7 @@ public class LunaVisuals implements ModInitializer, ClientApi {
             initCMD();
             initManagers();
             this.clickGuiScreen = new ClickGuiScreen();
+            idealHitUtil = new IdealHitUtil();
         } catch (Throwable t) {
             System.err.println("[LunaVisuals] Init failed:");
             t.printStackTrace();
@@ -189,6 +195,7 @@ public class LunaVisuals implements ModInitializer, ClientApi {
         staffManager = new StaffManager();
         staffPrefixManager = new StaffPrefixManager();
 
+        attackPerpetrator = new AttackPerpetrator();
         serverUtils = new ServerUtils();
         neuroRotationManager = new NeuroRotationManager();
     }
@@ -237,6 +244,7 @@ public class LunaVisuals implements ModInitializer, ClientApi {
             staffPrefixManager.init();
             draggableManager.init();
             draggableManager.load();
+            AutoBuyConfig.init();
         } catch (Exception e) {
             e.printStackTrace();
         }

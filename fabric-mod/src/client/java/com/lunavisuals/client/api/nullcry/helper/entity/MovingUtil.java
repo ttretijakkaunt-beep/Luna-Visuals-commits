@@ -2,6 +2,7 @@ package com.lunavisuals.client.api.nullcry.helper.entity;
 
 import com.lunavisuals.client.api.nullcry.ClientApi;
 import com.lunavisuals.client.api.compat.InputCompat;
+import com.lunavisuals.client.modules.core.combat.KillAura;
 import com.lunavisuals.client.modules.core.combat.killaura.rotation.RotationController;
 import lombok.experimental.UtilityClass;
 import net.minecraft.block.AirBlock;
@@ -102,7 +103,8 @@ public class MovingUtil implements ClientApi {
     }
 
     public double[] getSpeed(double speed) {
-        boolean check = RotationController.INSTANCE.getCurrentRotationPlan() != null;
+        KillAura killAura = KillAura.INSTANCE;
+        boolean check = (killAura.getTarget() != null);
         float yaw = check ? RotationController.INSTANCE.getMoveRotation().getYaw() : mc.player.getYaw();
         float forward = InputCompat.movementForward(mc.player.input);
         float strafe = InputCompat.movementSideways(mc.player.input);
@@ -123,7 +125,8 @@ public class MovingUtil implements ClientApi {
     }
 
     public static float getDirection() {
-        boolean check = RotationController.INSTANCE.getCurrentRotationPlan() != null;
+        KillAura killAura = KillAura.INSTANCE;
+        boolean check = (killAura.getTarget() != null);
         float rotationYaw = check ? RotationController.INSTANCE.getMoveRotation().getYaw() : mc.player.getYaw();
 
         float strafeFactor = 0f;
