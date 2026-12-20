@@ -22,6 +22,9 @@ public abstract class Module {
 	private final List<Setting<?>> settings = new ArrayList<>();
 	private boolean enabled;
 	private int bind = NO_BIND;
+	private int hudX;
+	private int hudY;
+	private boolean hudPositionSet;
 
 	protected Module(String name, String description, Category category) {
 		this.name = name;
@@ -73,6 +76,33 @@ public abstract class Module {
 	public void setBind(int bind) {
 		this.bind = bind;
 	}
+
+	/** True for an on-screen widget that can be positioned while the chat cursor is visible. */
+	public boolean isHudDraggable() { return false; }
+	public int getHudWidth(Minecraft mc) { return 0; }
+	public int getHudHeight(Minecraft mc) { return 0; }
+	public int getDefaultHudX(int screenWidth, Minecraft mc) { return 0; }
+	public int getDefaultHudY(int screenHeight, Minecraft mc) { return 0; }
+	public boolean hasHudPosition() { return hudPositionSet; }
+	public int hudX(int defaultX, int screenWidth, Minecraft mc) {
+		return clamp(hudPositionSet ? hudX : defaultX, 0, Math.max(0, screenWidth - getHudWidth(mc)));
+	}
+	public int hudY(int defaultY, int screenHeight, Minecraft mc) {
+		return clamp(hudPositionSet ? hudY : defaultY, 0, Math.max(0, screenHeight - getHudHeight(mc)));
+	}
+	public int getHudPositionX() { return hudX; }
+	public int getHudPositionY() { return hudY; }
+	public void setHudPosition(int x, int y, int screenWidth, int screenHeight, Minecraft mc) {
+		hudX = clamp(x, 0, Math.max(0, screenWidth - getHudWidth(mc)));
+		hudY = clamp(y, 0, Math.max(0, screenHeight - getHudHeight(mc)));
+		hudPositionSet = true;
+	}
+	public void loadHudPosition(int x, int y) {
+		hudX = Math.max(0, x);
+		hudY = Math.max(0, y);
+		hudPositionSet = true;
+	}
+	private static int clamp(int value, int min, int max) { return Math.max(min, Math.min(max, value)); }
 
 	public void setEnabled(boolean value) {
 		setEnabled(value, false);

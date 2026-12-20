@@ -41,6 +41,12 @@ public final class ConfigManager {
 					s.add(setting.getName(), setting.toJson());
 				}
 				o.add("settings", s);
+				if (m.hasHudPosition()) {
+					JsonObject position = new JsonObject();
+					position.addProperty("x", m.getHudPositionX());
+					position.addProperty("y", m.getHudPositionY());
+					o.add("hudPosition", position);
+				}
 				modules.add(m.getName(), o);
 			}
 			root.add("modules", modules);
@@ -75,6 +81,12 @@ public final class ConfigManager {
 
 				if (o.has("bind") && o.get("bind").isJsonPrimitive()) {
 					m.setBind(o.get("bind").getAsInt());
+				}
+				if (m.isHudDraggable() && o.has("hudPosition") && o.get("hudPosition").isJsonObject()) {
+					JsonObject position = o.getAsJsonObject("hudPosition");
+					if (position.has("x") && position.has("y")) {
+						m.loadHudPosition(position.get("x").getAsInt(), position.get("y").getAsInt());
+					}
 				}
 				if (o.has("settings") && o.get("settings").isJsonObject()) {
 					JsonObject s = o.getAsJsonObject("settings");

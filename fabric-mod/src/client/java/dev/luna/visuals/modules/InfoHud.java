@@ -30,43 +30,55 @@ public class InfoHud extends Module {
 	private final BooleanSetting time = add(new BooleanSetting("Time", false));
 
 	public InfoHud() {
-		super("Info", "FPS, ping, coordinates and time", Category.HUD);
+		super("Info", "FPS, ping and coordinates; drag it in chat", Category.HUD);
+	}
+
+	@Override public boolean isHudDraggable() { return true; }
+	@Override public int getHudWidth(Minecraft mc) { return widthOf(lines(mc)); }
+	@Override public int getHudHeight(Minecraft mc) { return lines(mc).size() * 11 + 6; }
+
+	private List<String[]> lines(Minecraft mc) {
+		List<String[]> result = new ArrayList<>();
+		if (mc.player == null) return result;
+		if (fps.isOn()) result.add(new String[]{"FPS", Integer.toString(Fps.get())});
+		if (ping.isOn()) result.add(new String[]{"Ping", currentPing(mc) + " ms"});
+		if (coords.isOn()) result.add(new String[]{"XYZ", String.format(Locale.ROOT, "%.1f  %.1f  %.1f", mc.player.getX(), mc.player.getY(), mc.player.getZ())});
+		if (time.isOn()) result.add(new String[]{"Time", LocalTime.now().format(TIME)});
+		return result;
+	}
+
+	private static int widthOf(List<String[]> lines) {
+		int width = 0;
+		for (String[] line : lines) width = Math.max(width, Render2D.textWidth(line[0]) + 6 + Render2D.textWidth(line[1]));
+		return lines.isEmpty() ? 0 : width + 14;
+	}
+
+	@Override public int getDefaultHudX(int screenWidth, Minecraft mc) {
+		return defaultX(getHudWidth(mc), screenWidth);
+	}
+	@Override public int getDefaultHudY(int screenHeight, Minecraft mc) {
+		return defaultY(getHudHeight(mc), screenHeight);
+	}
+
+	private int defaultX(int width, int screenWidth) {
+		boolean right = corner.is("Top Right") || corner.is("Bottom Right");
+		return right ? screenWidth - width - 6 : 6;
+	}
+	private int defaultY(int height, int screenHeight) {
+		boolean bottom = corner.is("Bottom Left") || corner.is("Bottom Right");
+		if (bottom) return screenHeight - height - 6;
+		return corner.is("Top Left") && ModuleManager.get(Watermark.class).isEnabled() ? 28 : 6;
 	}
 
 	@Override
 	public void onHud(GuiGraphics g, DeltaTracker delta, Minecraft mc) {
-		if (mc.player == null) return;
-
-		List<String[]> lines = new ArrayList<>();
-		if (fps.isOn()) lines.add(new String[]{"FPS", Integer.toString(Fps.get())});
-		if (ping.isOn()) lines.add(new String[]{"Ping", currentPing(mc) + " ms"});
-		if (coords.isOn()) {
-			lines.add(new String[]{"XYZ", String.format(Locale.ROOT, "%.1f  %.1f  %.1f",
-					mc.player.getX(), mc.player.getY(), mc.player.getZ())});
-		}
-		if (time.isOn()) lines.add(new String[]{"Time", LocalTime.now().format(TIME)});
+		List<String[]> lines = lines(mc);
 		if (lines.isEmpty()) return;
-
 		int lineH = 11;
-		int w = 0;
-		for (String[] l : lines) {
-			w = Math.max(w, Render2D.textWidth(l[0]) + 6 + Render2D.textWidth(l[1]));
-		}
-		w += 14;
+		int w = widthOf(lines);
 		int h = lines.size() * lineH + 6;
-
-		boolean right = corner.is("Top Right") || corner.is("Bottom Right");
-		boolean bottom = corner.is("Bottom Left") || corner.is("Bottom Right");
-
-		int x = right ? g.guiWidth() - w - 6 : 6;
-		int y;
-		if (bottom) {
-			y = g.guiHeight() - h - 6;
-		} else {
-			y = 6;
-			// Под ватермаркой, чтобы не наезжать.
-			if (!right && ModuleManager.get(Watermark.class).isEnabled()) y = 28;
-		}
+		int x = hudX(defaultX(w, g.guiWidth()), g.guiWidth(), mc);
+		int y = hudY(defaultY(h, g.guiHeight()), g.guiHeight(), mc);
 
 		Render2D.roundRect(g, x, y, w, h, 3, 0xEB0B0714);
 		Render2D.rect(g, x, y + 3, 2, h - 6, Theme.accent());

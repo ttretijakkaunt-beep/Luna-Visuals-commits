@@ -20,8 +20,19 @@ public class Watermark extends Module {
 	private final ModeSetting effect = add(new ModeSetting("Effect", "Gradient", "Violet", "Mint", "Rose", "Amber", "Glass", "Outline", "Gradient", "Glow", "Mono"));
 
 	public Watermark() {
-		super("Watermark", "Client name plate in the top-left corner", Category.HUD);
+		super("Watermark", "Client name plate; drag it in chat", Category.HUD);
 	}
+
+	@Override public boolean isHudDraggable() { return true; }
+	@Override public int getDefaultHudX(int screenWidth, Minecraft mc) { return 6; }
+	@Override public int getDefaultHudY(int screenHeight, Minecraft mc) { return 6; }
+	@Override public int getHudWidth(Minecraft mc) {
+		int width = 12 + Render2D.textWidth("Luna") + 3 + Render2D.textWidth("Visuals");
+		if (showName.isOn() && mc.player != null) width += Render2D.textWidth(mc.player.getName().getString()) + 11;
+		if (showFps.isOn()) width += Render2D.textWidth(Fps.get() + " fps") + 11;
+		return width;
+	}
+	@Override public int getHudHeight(Minecraft mc) { return 16; }
 
 	@Override
 	public void onHud(GuiGraphics g, DeltaTracker delta, Minecraft mc) {
@@ -31,13 +42,12 @@ public class Watermark extends Module {
 
 		String brand = "Luna";
 		String brand2 = "Visuals";
-		int x = 6;
-		int y = 6;
 		int h = 16;
 		int pad = 6;
 
-		int w = pad * 2 + Render2D.textWidth(brand) + 3 + Render2D.textWidth(brand2);
-		for (String p : parts) w += Render2D.textWidth(p) + 11;
+		int w = getHudWidth(mc);
+		int x = hudX(getDefaultHudX(g.guiWidth(), mc), g.guiWidth(), mc);
+		int y = hudY(getDefaultHudY(g.guiHeight(), mc), g.guiHeight(), mc);
 
 		int accent = effect.is("Mint") ? 0xFF5DD6C0 : effect.is("Rose") ? 0xFFFF718E
 				: effect.is("Amber") ? 0xFFFFC36B : effect.is("Mono") ? 0xFFEDE7FF : Theme.accent();

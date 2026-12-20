@@ -4,7 +4,8 @@ The bundled client-side Fabric mod is built from the `LunaVisuals-source.zip` pr
 
 ## Controls and features
 
-- **Right Shift** opens the ClickGUI; Right Shift or Escape closes it.
+- **Right Shift** toggles the ClickGUI; Escape closes it.
+- While in-game chat is open, drag Watermark, Info (FPS/Ping/XYZ), or Keystrokes with the left mouse button. Widgets stay inside the screen and positions are saved to `config/lunavisuals.json` on release.
 - **C** zoom (hold; rebindable in Options → Controls).
 - Click a module with left mouse button to toggle it; right mouse button opens its settings; middle mouse button binds it to a key.
 - Drag panel headers to move panels. Settings, binds, and layout are persisted in `config/lunavisuals.json`.

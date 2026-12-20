@@ -24,7 +24,18 @@ public class Keystrokes extends Module {
 	private final float[] anim = new float[7];
 
 	public Keystrokes() {
-		super("Keystrokes", "WASD, mouse buttons and space on screen", Category.HUD);
+		super("Keystrokes", "WASD, mouse buttons and space; drag it in chat", Category.HUD);
+	}
+
+	@Override public boolean isHudDraggable() { return true; }
+	@Override public int getDefaultHudX(int screenWidth, Minecraft mc) { return 8; }
+	@Override public int getDefaultHudY(int screenHeight, Minecraft mc) {
+		int rows = 2 + (mouse.isOn() ? 1 : 0) + (space.isOn() ? 1 : 0);
+		return screenHeight / 2 - (rows * (KEY + GAP)) / 2;
+	}
+	@Override public int getHudWidth(Minecraft mc) { return KEY * 3 + GAP * 2; }
+	@Override public int getHudHeight(Minecraft mc) {
+		return 2 * (KEY + GAP) - GAP + (mouse.isOn() ? KEY + GAP : 0) + (space.isOn() ? 14 + GAP : 0);
 	}
 
 	@Override
@@ -40,10 +51,9 @@ public class Keystrokes extends Module {
 
 	@Override
 	public void onHud(GuiGraphics g, DeltaTracker delta, Minecraft mc) {
-		int total = KEY * 3 + GAP * 2;
-		int x = 8;
-		int rows = 2 + (mouse.isOn() ? 1 : 0) + (space.isOn() ? 1 : 0);
-		int y = g.guiHeight() / 2 - (rows * (KEY + GAP)) / 2;
+		int total = getHudWidth(mc);
+		int x = hudX(getDefaultHudX(g.guiWidth(), mc), g.guiWidth(), mc);
+		int y = hudY(getDefaultHudY(g.guiHeight(), mc), g.guiHeight(), mc);
 
 		key(g, "W", x + KEY + GAP, y, KEY, KEY, anim[0]);
 		y += KEY + GAP;

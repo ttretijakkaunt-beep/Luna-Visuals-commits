@@ -20,12 +20,15 @@ import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionResult;
 import org.lwjgl.glfw.GLFW;
+import org.lwjgl.system.MemoryStack;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.nio.DoubleBuffer;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -39,6 +42,10 @@ public class LunaVisuals implements ClientModInitializer {
 	public static KeyMapping zoomKey;
 
 	private static final Map<Module, Boolean> BIND_STATE = new HashMap<>();
+	private Module draggedHudWidget;
+	private double dragOffsetX;
+	private double dragOffsetY;
+	private boolean leftMouseWasDown;
 
 	@Override
 	public void onInitializeClient() {
@@ -90,14 +97,69 @@ public class LunaVisuals implements ClientModInitializer {
 				});
 	}
 
+	private void updateHudDragging(Minecraft mc) {
+		if (!(mc.screen instanceof ChatScreen) || mc.player == null) {
+			if (draggedHudWidget != null) {
+				ConfigManager.save();
+				draggedHudWidget = null;
+			}
+			leftMouseWasDown = false;
+			return;
+		}
+
+		long windowHandle = mc.getWindow().handle();
+		boolean leftDown = GLFW.glfwGetMouseButton(windowHandle, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
+		try (MemoryStack stack = MemoryStack.stackPush()) {
+			DoubleBuffer cursorX = stack.mallocDouble(1);
+			DoubleBuffer cursorY = stack.mallocDouble(1);
+			GLFW.glfwGetCursorPos(windowHandle, cursorX, cursorY);
+			var window = mc.getWindow();
+			double scaleX = (double) window.getGuiScaledWidth() / Math.max(1, window.getScreenWidth());
+			double scaleY = (double) window.getGuiScaledHeight() / Math.max(1, window.getScreenHeight());
+			double mouseX = cursorX.get(0) * scaleX;
+			double mouseY = cursorY.get(0) * scaleY;
+			int screenWidth = window.getGuiScaledWidth();
+			int screenHeight = window.getGuiScaledHeight();
+
+			if (leftDown && !leftMouseWasDown && draggedHudWidget == null) {
+				var modules = ModuleManager.all();
+				for (int i = modules.size() - 1; i >= 0; i--) {
+					Module module = modules.get(i);
+					if (!module.isEnabled() || !module.isHudDraggable()) continue;
+					int width = module.getHudWidth(mc);
+					int height = module.getHudHeight(mc);
+					if (width <= 0 || height <= 0) continue;
+					int x = module.hudX(module.getDefaultHudX(screenWidth, mc), screenWidth, mc);
+					int y = module.hudY(module.getDefaultHudY(screenHeight, mc), screenHeight, mc);
+					if (mouseX >= x && mouseX <= x + width && mouseY >= y && mouseY <= y + height) {
+						draggedHudWidget = module;
+						dragOffsetX = mouseX - x;
+						dragOffsetY = mouseY - y;
+						break;
+					}
+				}
+			}
+
+			if (leftDown && draggedHudWidget != null) {
+				draggedHudWidget.setHudPosition((int) Math.round(mouseX - dragOffsetX),
+						(int) Math.round(mouseY - dragOffsetY), screenWidth, screenHeight, mc);
+			} else if (!leftDown && leftMouseWasDown && draggedHudWidget != null) {
+				ConfigManager.save();
+				draggedHudWidget = null;
+			}
+		}
+		leftMouseWasDown = leftDown;
+	}
+
 	private void registerEvents() {
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
 			boolean inGame = mc.player != null && mc.level != null;
+			updateHudDragging(mc);
 
 			while (openGuiKey.consumeClick()) {
-				if (inGame && mc.screen == null) {
-					mc.setScreen(new ClickGuiScreen());
-				}
+				if (!inGame) continue;
+				if (mc.screen instanceof ClickGuiScreen) mc.setScreen(null);
+				else if (mc.screen == null) mc.setScreen(new ClickGuiScreen());
 			}
 			if (!inGame) return;
 
