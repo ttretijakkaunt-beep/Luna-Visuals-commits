@@ -1,10 +1,10 @@
 {
   "name": "luna-visuals-client",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "Luna Visuals Client launcher prototype",
   "author": "Luna Visuals",
-  "fabricModVersion": "0.1.1",
+  "fabricModVersion": "0.1.2",
   "fabricApiVersion": "0.141.7+1.21.11",
   "main": "src/main.js",
   "scripts": {

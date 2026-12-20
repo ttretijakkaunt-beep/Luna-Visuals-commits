@@ -4,9 +4,11 @@ import dev.luna.visuals.modules.AmbienceEye;
 import dev.luna.visuals.modules.ArmorHud;
 import dev.luna.visuals.modules.BlockOverlay;
 import dev.luna.visuals.modules.CrosshairModule;
+import dev.luna.visuals.modules.DirectionHud;
 import dev.luna.visuals.modules.FullBright;
 import dev.luna.visuals.modules.HitFx;
 import dev.luna.visuals.modules.InfoHud;
+import dev.luna.visuals.modules.InventoryHud;
 import dev.luna.visuals.modules.InterfaceModule;
 import dev.luna.visuals.modules.Keystrokes;
 import dev.luna.visuals.modules.KeybindHud;
@@ -16,6 +18,7 @@ import dev.luna.visuals.modules.PotionHud;
 import dev.luna.visuals.modules.SwordTrail;
 import dev.luna.visuals.modules.TargetEsp;
 import dev.luna.visuals.modules.Watermark;
+import dev.luna.visuals.modules.VitalsHud;
 import dev.luna.visuals.modules.Zoom;
 
 import java.util.ArrayList;
@@ -48,6 +51,9 @@ public final class ModuleManager {
 		MODULES.add(new KeybindHud());
 		MODULES.add(new ArmorHud());
 		MODULES.add(new PotionHud());
+		MODULES.add(new VitalsHud());
+		MODULES.add(new DirectionHud());
+		MODULES.add(new InventoryHud());
 		// Client
 		MODULES.add(new InterfaceModule());
 
