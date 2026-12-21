@@ -101,8 +101,8 @@ public class PanelsLayer extends Component implements ClientApi {
         float panelWidth = Math.max(90f, getWidth() - RAIL_WIDTH - RAIL_GAP);
         float panelHeight = panel.preferredHeight(getHeight());
         float panelY = y + (getHeight() - panelHeight) / 2f;
-        panel.position(panelX, panelY).size(panelWidth, panelHeight)
-                .revealProgress(revealProgress).render(context, mouseX, mouseY, delta);
+        panel.position(panelX, panelY).size(panelWidth, panelHeight);
+        panel.revealProgress(revealProgress).render(context, mouseX, mouseY, delta);
 
         if (!currentFilter.isBlank() && !panel.hasModules()) {
             Builder.TEXT_BUILDER.size(8f).font(Builder.INTER.get()).color(ColorUtils.setAlpha(0xFF9AA4B9, (int) (200 * revealProgress)))
