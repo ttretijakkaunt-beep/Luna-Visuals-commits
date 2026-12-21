@@ -1,21 +1,23 @@
 {
   "name": "luna-visuals-client",
-  "version": "0.1.21",
+  "version": "0.1.22",
   "private": true,
   "description": "Luna Visuals Client launcher prototype",
   "author": "Luna Visuals",
-  "fabricModVersion": "0.1.21",
+  "fabricModVersion": "0.1.22",
   "fabricApiVersion": "0.141.7+1.21.11",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
     "prepare:runtime": "node scripts/prepare-launcher-runtime.js",
-    "build": "npm run prepare:runtime && electron-builder --win nsis --publish never",
+    "obfuscate": "node scripts/obfuscate-launcher.js",
+    "build": "npm run prepare:runtime && npm run obfuscate && electron-builder --win nsis --publish never",
     "dist:win": "npm run build"
   },
   "devDependencies": {
     "electron": "^37.2.6",
-    "electron-builder": "^26.0.12"
+    "electron-builder": "^26.0.12",
+    "javascript-obfuscator": "^4.2.2"
   },
   "build": {
     "appId": "com.lunavisuals.client",
@@ -24,7 +26,13 @@
       "output": "release"
     },
     "files": [
-      "src/**/*",
+      {
+        "from": "launcher-build/src",
+        "to": "src",
+        "filter": [
+          "**/*"
+        ]
+      },
       "package.json"
     ],
     "extraResources": [

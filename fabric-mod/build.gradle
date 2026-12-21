@@ -1,3 +1,8 @@
+buildscript {
+    repositories { mavenCentral() }
+    dependencies { classpath 'com.guardsquare:proguard-gradle:7.7.0' }
+}
+
 plugins {
     id 'net.fabricmc.fabric-loom-remap' version "${loom_version}"
     id 'maven-publish'
@@ -85,4 +90,15 @@ tasks.named('jar') {
     from({ configurations.embed.collect { zipTree(it) } }) {
         exclude 'fabric.mod.json', 'META-INF/mods.toml', 'META-INF/MANIFEST.MF', 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', 'module-info.class'
     }
+}
+
+tasks.register('obfuscateRemappedJar', proguard.gradle.ProGuardTask) {
+    dependsOn tasks.named('remapJar')
+    injars(tasks.named('remapJar').get().archiveFile.get().asFile)
+    outjars(layout.buildDirectory.file("obfuscated-libs/luna-visuals-fabric-${project.version}.jar").get().asFile)
+    configuration(file('proguard-rules.pro'))
+}
+
+tasks.named('build') {
+    dependsOn tasks.named('obfuscateRemappedJar')
 }

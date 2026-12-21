@@ -2,6 +2,7 @@ node_modules/
 release/
 dist/
 build-assets/
+launcher-build/
 *.log
 .DS_Store
 Thumbs.db

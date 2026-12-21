@@ -144,6 +144,7 @@ async function main() {
   await fs.promises.mkdir(bundleDir, { recursive: true });
   await stageFile({
     localCandidates: [
+      path.join(root, 'fabric-mod', 'build', 'obfuscated-libs', modName),
       path.join(root, 'fabric-mod', 'build', 'libs', modName),
       path.join(bundleDir, 'luna-visuals-fabric.jar')
     ],
