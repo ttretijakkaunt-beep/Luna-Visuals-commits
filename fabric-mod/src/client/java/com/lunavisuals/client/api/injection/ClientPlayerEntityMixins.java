@@ -121,7 +121,9 @@ public abstract class ClientPlayerEntityMixins extends AbstractClientPlayerEntit
 
     @Inject(method = "isBlockedFromSprinting", at = @At("HEAD"), cancellable = true)
     public void isBlockedFromSprintingHook(CallbackInfoReturnable<Boolean> cir) {
-        if (Sprint.getInstance().isEnabled() && NoSlow.getInstance().isEnabled()) cir.setReturnValue(false);
+        Sprint sprint = Sprint.getInstance();
+        NoSlow noSlow = NoSlow.getInstance();
+        if (sprint != null && noSlow != null && sprint.isEnabled() && noSlow.isEnabled()) cir.setReturnValue(false);
     }
 
     @ModifyExpressionValue(method = "applyMovementSpeedFactors(Lnet/minecraft/util/math/Vec2f;)Lnet/minecraft/util/math/Vec2f;", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/network/ClientPlayerEntity;isUsingItem()Z"))
@@ -130,7 +132,8 @@ public abstract class ClientPlayerEntityMixins extends AbstractClientPlayerEntit
             UsingItemEvent event = new UsingItemEvent(EventType.ON);
             EventManager.call(event);
             if (event.isCancelled()) return false;
-            Sprint.getInstance().tickStop = 1;
+            Sprint sprint = Sprint.getInstance();
+            if (sprint != null) sprint.tickStop = 1;
         }
         return original;
     }
