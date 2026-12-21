@@ -1,24 +1,22 @@
-# Preserve JVM metadata used by Fabric, mixins, Kotlin, and reflection.
+# Preserve JVM attributes needed for Fabric, mixins, Kotlin, and reflection.
 -keepattributes *
 -dontshrink
 -dontoptimize
 -dontpreverify
 -dontwarn
 -ignorewarnings
+-allowaccessmodification
 
-# Keep third-party packages and metadata names intact; only Luna-owned bytecode is renamed.
+# Leave bundled third-party bytecode untouched; obfuscate all Luna-owned classes.
 -keep class !com.lunavisuals.** { *; }
--keeppackagenames com.lunavisuals.**
+-repackageclasses x
 
-# Fabric's entrypoint and Mixin classes are named in JSON resources.
+# Fabric metadata names the initializer and the Mixin config lists Mixin classes.
+# Those identifiers are loader contracts; all other implementation classes are eligible.
 -keep class com.lunavisuals.client.LunaVisuals { *; }
 -keep class com.lunavisuals.client.api.injection.** { *; }
 
-# Classes resolve bundled resources relative to their runtime class names.
--keep class com.lunavisuals.client.modules.core.combat.killaura.rotation.neuro.NeuroRotationManager { *; }
--keep class com.lunavisuals.client.api.nullcry.helper.other.SoundUtil { *; }
-
-# Preserve reflective JSON model fields for existing Neuro model/config data.
+# Preserve only JSON-reflected data fields; their data names are part of saved model files.
 -keepclassmembers class com.lunavisuals.client.modules.core.combat.killaura.rotation.neuro.** {
     <fields>;
 }

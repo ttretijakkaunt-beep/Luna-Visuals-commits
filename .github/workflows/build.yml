@@ -58,6 +58,12 @@ jobs:
             exit $buildExitCode
           }
 
+      - name: Verify obfuscated Fabric artifact
+        shell: pwsh
+        run: |
+          $version = node -p "require('./package.json').fabricModVersion"
+          node scripts/verify-obfuscation.js "fabric-mod/build/obfuscated-libs/luna-visuals-fabric-$version.jar"
+
       - name: Set up bundled Java 21 runtime
         uses: actions/setup-java@v4
         with:

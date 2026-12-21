@@ -1,8 +1,8 @@
 # Release-code obfuscation
 
-The installer build now creates a separate staged Electron source tree and obfuscates every packaged launcher JavaScript file (main process, preload, renderer, update client, Minecraft launcher, and loader manager). It does not rewrite the editable source tree.
+The installer build creates a separate staged Electron source tree and obfuscates every packaged launcher JavaScript file: main process, preload, renderer, update client, Minecraft launcher, and loader manager. It does not rewrite the editable source tree.
 
-The Fabric build runs ProGuard against Loom's remapped mod JAR. It preserves the Fabric entrypoint and Mixin classes/configuration, third-party embedded packages, reflection attributes, and resource-dependent classes, while obfuscating Luna-owned implementation class/member names. The obfuscated artifact is staged separately and is the only mod JAR uploaded to release/workflow artifacts and bundled by the installer.
+The Fabric build runs ProGuard against the complete remapped mod JAR. All Luna-owned implementation bytecode is eligible for class/member obfuscation and package repackaging, rather than selecting only a few features. A build-time verifier checks that representative implementation classes were renamed/repackaged and that Fabric's entrypoint and all Mixin class names still resolve. Loader-required names and third-party embedded packages remain intact because changing them would break Fabric/Mixin or dependency contracts. The obfuscated artifact is staged separately and is the only mod JAR uploaded to release/workflow artifacts and bundled by the installer.
 
 ## Limits and security
 
