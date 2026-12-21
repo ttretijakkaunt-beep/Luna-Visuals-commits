@@ -193,8 +193,10 @@ for (const file of jsonFiles) {
     // The rebranding guide and update notes intentionally list legacy identifiers.
     [/^docs\/REBRANDING\.md$/, /./],
     [/^docs\/UPDATES\.md$/, /Luna-Visuals-Client-Setup/],
-    // README's rebranding section names the previous brand on purpose.
-    [/^README\.md$/, /Luna Visuals|LUNA-/],
+    // README's rebranding section names the previous brand, repository and
+    // source branch on purpose (both on the source and distribution branch).
+    [/^README\.md$/, /luna/i],
+    [/^fabric-mod\/README\.md$/, /luna/i],
     // This verifier itself defines the legacy-token patterns and allowlist.
     [/^scripts\/verify-source\.js$/, /./],
     // Historical porting record.
