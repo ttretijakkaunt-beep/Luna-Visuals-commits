@@ -21,7 +21,7 @@ public class CobwebBlockMixins {
 
     @Inject(method = "onEntityCollision", at = @At("HEAD"), cancellable = true)
     public void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity, EntityCollisionHandler handler, boolean phantom, CallbackInfo ci) {
-        if (NoWeb.INSTANCE.isEnabled() && NoWeb.INSTANCE.mode.isSelected("Ignore") && entity == MinecraftClient.getInstance().player) {
+        if (NoWeb.INSTANCE != null && NoWeb.INSTANCE.isEnabled() && NoWeb.INSTANCE.mode.isSelected("Ignore") && entity == MinecraftClient.getInstance().player) {
             ci.cancel();
             if (NoWeb.INSTANCE.grim.getEnabled())
                 Module.sendSequencedPacket(id -> new PlayerActionC2SPacket(PlayerActionC2SPacket.Action.STOP_DESTROY_BLOCK, pos, Direction.UP, id));

@@ -16,7 +16,7 @@ public abstract class BlockCollisionSpliteratorMixins {
 
     @Redirect(method = "computeNext", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/BlockView;getBlockState(Lnet/minecraft/util/math/BlockPos;)Lnet/minecraft/block/BlockState;"))
     private BlockState onComputeNext(BlockView instance, BlockPos blockPos) {
-        if (!NoWeb.INSTANCE.isEnabled()) return instance.getBlockState(blockPos);
+        if (NoWeb.INSTANCE == null || !NoWeb.INSTANCE.isEnabled()) return instance.getBlockState(blockPos);
         CollisionEvent event = new CollisionEvent(instance.getBlockState(blockPos), blockPos);
         EventManager.call(event);
         return event.getState();

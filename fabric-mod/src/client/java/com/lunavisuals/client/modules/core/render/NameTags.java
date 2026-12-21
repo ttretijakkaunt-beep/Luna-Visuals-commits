@@ -957,7 +957,7 @@ public class NameTags extends Module {
         if (footPos.z <= 0 || footPos.z >= 1) return;
 
         double centerX = footPos.x;
-        double baseY = EntityESP.INSTANCE.isEnabled() ? footPos.y + 25 : footPos.y + 12;
+        double baseY = EntityESP.INSTANCE != null && EntityESP.INSTANCE.isEnabled() ? footPos.y + 25 : footPos.y + 12;
 
         if (hasMain) {
             renderCompactItemTag(context, main, centerX, baseY - 5f);

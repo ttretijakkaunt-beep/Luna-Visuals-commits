@@ -105,7 +105,7 @@ public class SlotHelper implements ClientApi {
             ItemStack itemStack = mc.player.getInventory().getStack(i);
             if (itemStack.getItem() == item) {
                 mc.player.networkHandler.sendPacket(new UpdateSelectedSlotC2SPacket(i));
-                if (KillAura.INSTANCE.getTarget() != null) {
+                if (KillAura.INSTANCE != null && KillAura.INSTANCE.getTarget() != null) {
                     mc.player.networkHandler.sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(mc.player.getYaw(), mc.player.getPitch(), mc.player.isOnGround(), mc.player.horizontalCollision));
                 }
                 mc.player.networkHandler.sendPacket(new PlayerInteractItemC2SPacket(Hand.MAIN_HAND, 0, mc.player.getYaw(), mc.player.getPitch()));

@@ -45,7 +45,7 @@ public abstract class LivingEntityRendererMixins implements ClientApi {
     @ModifyArg(method = "render(Lnet/minecraft/client/render/entity/state/LivingEntityRenderState;Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/command/OrderedRenderCommandQueue;Lnet/minecraft/client/render/state/CameraRenderState;)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/math/ColorHelper;mix(II)I"), index = 0)
     private int onModifyInvisibleAlpha(int original) {
         LivingEntityRenderState renderState = LIVING_RENDER_STATE.get();
-        if (renderState != null && SeeInvisible.INSTANCE.isEnabled() && renderState.invisible && !renderState.invisibleToPlayer) {
+        if (renderState != null && SeeInvisible.INSTANCE != null && SeeInvisible.INSTANCE.isEnabled() && renderState.invisible && !renderState.invisibleToPlayer) {
             Float sliderValue = SeeInvisible.INSTANCE.transparency.getValue();
             if (sliderValue != null) {
                 float clampedValue = MathHelper.clamp(sliderValue, 0.0f, 1.0f);

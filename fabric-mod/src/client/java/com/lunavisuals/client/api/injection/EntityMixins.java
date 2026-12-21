@@ -126,7 +126,7 @@ public abstract class EntityMixins implements ITrailEntity, CameraOverriddenEnti
 
     @Inject(method = "isInvisibleTo", at = @At("HEAD"), cancellable = true)
     private void onIsInvisibleTo(PlayerEntity player, CallbackInfoReturnable<Boolean> cir) {
-        if (SeeInvisible.INSTANCE.isEnabled()) {
+        if (SeeInvisible.INSTANCE != null && SeeInvisible.INSTANCE.isEnabled()) {
             if (this.getType() != EntityType.ARMOR_STAND) {
                 cir.setReturnValue(false);
             }

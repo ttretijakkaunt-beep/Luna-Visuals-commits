@@ -239,7 +239,7 @@ public abstract class GameRendererMixins {
 
     @Inject(method = "updateCrosshairTarget", at = @At("TAIL"))
     private void onUpdateCrosshairTarget(float tickDelta, CallbackInfo ci) {
-        if (NoEntityTrace.INSTANCE.isEnabled()) {
+        if (NoEntityTrace.INSTANCE != null && NoEntityTrace.INSTANCE.isEnabled()) {
             Entity camera = client.getCameraEntity();
             if (camera == null || client.player == null) return;
             double range = Math.max(client.player.getBlockInteractionRange(), client.player.getEntityInteractionRange());

@@ -207,7 +207,7 @@ public class TargetHud implements IHelper, SettingProvider, PanelAlphaProvider {
         if (!(event.getEntity() instanceof LivingEntity attacked)) return;
         if (attacked instanceof ArmorStandEntity) return;
 
-        LivingEntity target = KillAura.INSTANCE.getTarget();
+        LivingEntity target = KillAura.INSTANCE != null ? KillAura.INSTANCE.getTarget() : null;
         if (target != null && attacked != target) return;
 
         Vec3d center = getHeadCenterForMode();
@@ -1445,7 +1445,7 @@ public class TargetHud implements IHelper, SettingProvider, PanelAlphaProvider {
     }
 
     private LivingEntity resolveTarget() {
-        LivingEntity kaTarget = KillAura.INSTANCE.getTarget();
+        LivingEntity kaTarget = KillAura.INSTANCE != null ? KillAura.INSTANCE.getTarget() : null;
         if (kaTarget instanceof ArmorStandEntity) {
             kaTarget = null;
         }

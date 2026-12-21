@@ -20,12 +20,14 @@ public class ClientPlayerInteractionManagerMixins {
 
     @Inject(method = "interactBlock", at = @At("HEAD"), cancellable = true)
     private void onInteractBlock(ClientPlayerEntity player, Hand hand, BlockHitResult hitResult, CallbackInfoReturnable<ActionResult> cir) {
+        NoInteract noInteract = NoInteract.INSTANCE;
+        if (noInteract == null) return;
         Block block = MinecraftClient.getInstance().world.getBlockState(hitResult.getBlockPos()).getBlock();
-        if (NoInteract.INSTANCE.isEnabled() && (NoInteract.INSTANCE.mode.isSelected("Все блоки") || (NoInteract.INSTANCE.mode.isSelected("Кастом") && NoInteract.INSTANCE.filter.isSelected(NoInteract.getBlockName(block)))) && (KillAura.INSTANCE.isEnabled() || !NoInteract.INSTANCE.onlyKillAura.getEnabled())) {
+        if (noInteract.isEnabled() && (noInteract.mode.isSelected("Все блоки") || (noInteract.mode.isSelected("Кастом") && noInteract.filter.isSelected(NoInteract.getBlockName(block)))) && ((KillAura.INSTANCE != null && KillAura.INSTANCE.isEnabled()) || !noInteract.onlyKillAura.getEnabled())) {
             cir.setReturnValue(ActionResult.PASS);
         }
 
-        if (NoInteract.INSTANCE.isEnabled() && NoInteract.INSTANCE.noPlaceBall.getEnabled() && MinecraftClient.getInstance().player != null && ((MinecraftClient.getInstance().player.getOffHandStack().getItem() == Items.PLAYER_HEAD && hand == Hand.OFF_HAND) || (MinecraftClient.getInstance().player.getMainHandStack().getItem() == Items.PLAYER_HEAD && hand == Hand.MAIN_HAND)))
+        if (noInteract.isEnabled() && noInteract.noPlaceBall.getEnabled() && MinecraftClient.getInstance().player != null && ((MinecraftClient.getInstance().player.getOffHandStack().getItem() == Items.PLAYER_HEAD && hand == Hand.OFF_HAND) || (MinecraftClient.getInstance().player.getMainHandStack().getItem() == Items.PLAYER_HEAD && hand == Hand.MAIN_HAND)))
             cir.setReturnValue(ActionResult.PASS);
     }
 }

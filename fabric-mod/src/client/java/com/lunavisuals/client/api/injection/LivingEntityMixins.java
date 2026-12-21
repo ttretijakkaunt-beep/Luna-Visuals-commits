@@ -65,7 +65,7 @@ public abstract class LivingEntityMixins extends Entity {
     @Inject(method = "getOffGroundSpeed", at = @At("HEAD"), cancellable = true)
     private void onGetOffGroundSpeed(CallbackInfoReturnable<Float> cir) {
         if ((Object) this instanceof PlayerEntity player) {
-            if (HighJump.INSTANCE.isEnabled() && PlayerHelper.isOnCarpetOrSnow()) {
+            if (HighJump.INSTANCE != null && HighJump.INSTANCE.isEnabled() && PlayerHelper.isOnCarpetOrSnow()) {
                 cir.setReturnValue(LunaVisuals.getJumpTicks());
             } else {
                 float defaultValue = player.getControllingPassenger() instanceof PlayerEntity ? player.getMovementSpeed() * 0.1F : 0.02F;

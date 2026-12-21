@@ -91,7 +91,7 @@ public abstract class HandledScreenMixins<T extends ScreenHandler> {
         for (int i1 = 0; i1 < this.handler.slots.size(); ++i1) {
             Slot slot = this.handler.slots.get(i1);
             if (this.isPointOverSlot(slot, mouseX, mouseY) && slot.isEnabled()) {
-                if (ItemScroller.INSTANCE.isEnabled() && GLFW.glfwGetMouseButton(MinecraftClient.getInstance().getWindow().getHandle(), 0) == 1 && GLFW.glfwGetKey(MinecraftClient.getInstance().getWindow().getHandle(), 340) == 1 && MinecraftClient.getInstance().currentScreen != null && this.timerUtil.isReached(ItemScroller.INSTANCE.delay.getValue().longValue()) && slot.hasStack()) {
+                if (ItemScroller.INSTANCE != null && ItemScroller.INSTANCE.isEnabled() && GLFW.glfwGetMouseButton(MinecraftClient.getInstance().getWindow().getHandle(), 0) == 1 && GLFW.glfwGetKey(MinecraftClient.getInstance().getWindow().getHandle(), 340) == 1 && MinecraftClient.getInstance().currentScreen != null && this.timerUtil.isReached(ItemScroller.INSTANCE.delay.getValue().longValue()) && slot.hasStack()) {
                     this.onMouseClick(slot, slot.id, 1, SlotActionType.QUICK_MOVE);
                     this.timerUtil.reset();
                 }
@@ -102,7 +102,7 @@ public abstract class HandledScreenMixins<T extends ScreenHandler> {
     @Inject(method = "keyPressed", at = @At("TAIL"), cancellable = true)
     private void onKeyPressed(KeyInput keyInput, CallbackInfoReturnable<Boolean> ci) {
         if (!MinecraftClient.getInstance().options.dropKey.matchesKey(keyInput)) return;
-        if (!ItemScroller.INSTANCE.isEnabled() || !com.lunavisuals.client.api.compat.InputCompat.isShiftDown() || !com.lunavisuals.client.api.compat.InputCompat.isControlDown()) return;
+        if (ItemScroller.INSTANCE == null || !ItemScroller.INSTANCE.isEnabled() || !com.lunavisuals.client.api.compat.InputCompat.isShiftDown() || !com.lunavisuals.client.api.compat.InputCompat.isControlDown()) return;
 
         if (this.focusedSlot == null || !this.focusedSlot.hasStack()) return;
 
