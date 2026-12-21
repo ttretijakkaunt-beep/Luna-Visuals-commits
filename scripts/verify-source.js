@@ -230,55 +230,71 @@ for (const file of jsonFiles) {
     if (!condition) fail(`Contract: ${message}`);
   }
 
-  const metadata = JSON.parse(read('fabric-mod/src/main/resources/fabric.mod.json'));
-  check(metadata.id === 'angel_visuals', `fabric.mod.json id is "${metadata.id}", expected angel_visuals`);
-  const entrypoint = metadata.entrypoints?.main?.[0];
-  check(entrypoint === 'com.angelvisuals.client.AngelVisuals', `entrypoint is "${entrypoint}"`);
-  check(exists(`fabric-mod/src/client/java/${String(entrypoint).replaceAll('.', '/')}.java`), 'entrypoint source file missing');
-
-  const mixinConfigFile = `fabric-mod/src/main/resources/${metadata.mixins?.[0]}`;
-  check(exists(mixinConfigFile), `mixin config ${metadata.mixins?.[0]} missing`);
-  const mixinConfig = JSON.parse(read(mixinConfigFile));
-  const mixinPackageDir = `fabric-mod/src/client/java/${mixinConfig.package.replaceAll('.', '/')}`;
-  const mixinClasses = [...(mixinConfig.mixins || []), ...(mixinConfig.client || [])];
-  for (const mixinClass of mixinClasses) {
-    check(exists(`${mixinPackageDir}/${mixinClass.replaceAll('.', '/')}.java`), `mixin source missing: ${mixinClass}`);
-  }
-  notes.push(`Mixin contracts checked: ${mixinClasses.length}`);
-
-  const widenerFile = `fabric-mod/src/main/resources/${metadata.accessWidener}`;
-  check(exists(widenerFile), `access widener ${metadata.accessWidener} missing`);
   const buildGradle = read('fabric-mod/build.gradle');
-  check(buildGradle.includes(`accessWidenerPath = file('src/main/resources/${metadata.accessWidener}')`), 'build.gradle accessWidenerPath mismatch');
-  check(buildGradle.includes(`'${metadata.id}'`), 'build.gradle loom mod id mismatch');
-
   const packageJson = JSON.parse(read('package.json'));
   const gradleProperties = read('fabric-mod/gradle.properties');
   check(packageJson.version === packageJson.fabricModVersion, `package.json version ${packageJson.version} != fabricModVersion ${packageJson.fabricModVersion}`);
   check(gradleProperties.includes(`mod_version=${packageJson.version}`), `gradle.properties mod_version != ${packageJson.version}`);
-
   const archivesName = (buildGradle.match(/archivesName = '([^']+)'/) || [])[1];
   check(archivesName === 'angel-visuals-fabric', `archivesName is "${archivesName}"`);
-  const jarBase = 'angel-visuals-fabric';
-  for (const file of ['scripts/prepare-launcher-runtime.js', 'src/game-launcher.js', '.github/workflows/build.yml', 'package.json']) {
-    check(read(file).includes(jarBase), `${file} does not reference ${jarBase}`);
-  }
-  check(read('scripts/prepare-launcher-runtime.js').includes(`metadata.id !== '${metadata.id}'`), 'prepare script mod id mismatch');
-  check(read('src/game-launcher.js').includes(`metadata.id !== '${metadata.id}'`), 'game-launcher mod id mismatch');
-  check(read('scripts/verify-obfuscation.js').includes('com/angelvisuals/'), 'verify-obfuscation leaked-name list not rebranded');
-
-  // Launcher-internal identifiers must stay aligned across processes.
-  const launchId = 'angel-visuals-1.21.11';
-  for (const file of ['src/main.js', 'src/renderer.js', 'src/game-launcher.js']) {
-    check(read(file).includes(`'${launchId}'`), `${file} missing launch id ${launchId}`);
-  }
-  check(read('src/preload.js').includes("exposeInMainWorld('angel'"), 'preload bridge name mismatch');
-  check(read('src/renderer.js').includes('window.angel'), 'renderer bridge name mismatch');
-
-  // Installer artifact name must match the CI workflow.
   const artifactName = packageJson.build?.win?.artifactName || '';
   check(artifactName.startsWith('Angel-Visuals-Client-Setup-'), `installer artifactName is "${artifactName}"`);
-  check(read('.github/workflows/build.yml').includes('Angel-Visuals-Client-Setup-'), 'workflow installer pattern mismatch');
+
+  // Two tree modes exist: the Arena branch holds readable sources; `main`
+  // holds the obfuscated distribution (launcher sources obfuscated in place,
+  // Fabric Java sources absent — the mod ships as an obfuscated JAR in
+  // Releases). Plain-string contracts can only be asserted on sources.
+  const sourceMode = exists('fabric-mod/src/client/java');
+  notes.push(`Tree mode: ${sourceMode ? 'source' : 'obfuscated distribution'}`);
+
+  if (sourceMode) {
+    const metadata = JSON.parse(read('fabric-mod/src/main/resources/fabric.mod.json'));
+    check(metadata.id === 'angel_visuals', `fabric.mod.json id is "${metadata.id}", expected angel_visuals`);
+    const entrypoint = metadata.entrypoints?.main?.[0];
+    check(entrypoint === 'com.angelvisuals.client.AngelVisuals', `entrypoint is "${entrypoint}"`);
+    check(exists(`fabric-mod/src/client/java/${String(entrypoint).replaceAll('.', '/')}.java`), 'entrypoint source file missing');
+
+    const mixinConfigFile = `fabric-mod/src/main/resources/${metadata.mixins?.[0]}`;
+    check(exists(mixinConfigFile), `mixin config ${metadata.mixins?.[0]} missing`);
+    const mixinConfig = JSON.parse(read(mixinConfigFile));
+    const mixinPackageDir = `fabric-mod/src/client/java/${mixinConfig.package.replaceAll('.', '/')}`;
+    const mixinClasses = [...(mixinConfig.mixins || []), ...(mixinConfig.client || [])];
+    for (const mixinClass of mixinClasses) {
+      check(exists(`${mixinPackageDir}/${mixinClass.replaceAll('.', '/')}.java`), `mixin source missing: ${mixinClass}`);
+    }
+    notes.push(`Mixin contracts checked: ${mixinClasses.length}`);
+
+    const widenerFile = `fabric-mod/src/main/resources/${metadata.accessWidener}`;
+    check(exists(widenerFile), `access widener ${metadata.accessWidener} missing`);
+    check(buildGradle.includes(`accessWidenerPath = file('src/main/resources/${metadata.accessWidener}')`), 'build.gradle accessWidenerPath mismatch');
+    check(buildGradle.includes(`'${metadata.id}'`), 'build.gradle loom mod id mismatch');
+
+    const jarBase = 'angel-visuals-fabric';
+    for (const file of ['scripts/prepare-launcher-runtime.js', 'src/game-launcher.js', '.github/workflows/build.yml', 'package.json']) {
+      check(read(file).includes(jarBase), `${file} does not reference ${jarBase}`);
+    }
+    check(read('scripts/prepare-launcher-runtime.js').includes(`metadata.id !== '${metadata.id}'`), 'prepare script mod id mismatch');
+    check(read('src/game-launcher.js').includes(`metadata.id !== '${metadata.id}'`), 'game-launcher mod id mismatch');
+    check(read('scripts/verify-obfuscation.js').includes('com/angelvisuals/'), 'verify-obfuscation leaked-name list not rebranded');
+
+    // Launcher-internal identifiers must stay aligned across processes.
+    const launchId = 'angel-visuals-1.21.11';
+    for (const file of ['src/main.js', 'src/renderer.js', 'src/game-launcher.js']) {
+      check(read(file).includes(`'${launchId}'`), `${file} missing launch id ${launchId}`);
+    }
+    check(read('src/preload.js').includes("exposeInMainWorld('angel'"), 'preload bridge name mismatch');
+    check(read('src/renderer.js').includes('window.angel'), 'renderer bridge name mismatch');
+
+    check(read('.github/workflows/build.yml').includes('Angel-Visuals-Client-Setup-'), 'workflow installer pattern mismatch');
+  } else {
+    // Obfuscated distribution mode: the staged launcher must really be
+    // obfuscated, and the mod JAR must be wired through the packaging config.
+    for (const file of ['src/main.js', 'src/renderer.js', 'src/game-launcher.js', 'scripts/prepare-launcher-runtime.js']) {
+      check(/_0x[0-9a-f]{4,}/.test(read(file)), `${file} does not look obfuscated`);
+    }
+    check(JSON.stringify(packageJson.build?.extraResources || []).includes('angel-visuals-fabric.jar'), 'extraResources missing angel-visuals-fabric.jar');
+    check(!exists('fabric-mod/src'), 'fabric sources must not ship on the distribution branch');
+  }
 
   // ---------------------------------------------------------------------------
   // Report (also emits GitHub Actions annotations so CI failures are readable
