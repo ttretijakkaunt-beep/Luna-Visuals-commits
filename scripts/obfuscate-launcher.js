@@ -19,14 +19,18 @@ const options = {
   stringArrayRotate: true,
   stringArrayShuffle: true,
   stringArrayIndexShift: true,
-  stringArrayEncoding: ['base64'],
+  stringArrayEncoding: ['base64', 'rc4'],
+  stringArrayWrap: true,
   splitStrings: true,
-  splitStringsChunkLength: 8,
+  splitStringsChunkLength: 6,
   numbersToExpressions: true,
   controlFlowFlattening: true,
-  controlFlowFlatteningThreshold: 0.55,
+  controlFlowFlatteningThreshold: 0.7,
   deadCodeInjection: true,
-  deadCodeInjectionThreshold: 0.12,
+  deadCodeInjectionThreshold: 0.2,
+  // selfDefending stays off: the staged files are packed verbatim into the
+  // Electron app, and its startup integrity checks buy little against a
+  // packaged Node target while risking update-related false positives.
   selfDefending: false,
   disableConsoleOutput: false,
   sourceMap: false

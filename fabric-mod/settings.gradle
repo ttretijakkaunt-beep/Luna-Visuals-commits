@@ -5,4 +5,4 @@ pluginManagement {
         gradlePluginPortal()
     }
 }
-rootProject.name = 'luna-visuals-fabric'
+rootProject.name = 'angel-visuals-fabric'

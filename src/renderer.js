@@ -1,4 +1,4 @@
-const desktopApi = window.luna || {
+const desktopApi = window.angel || {
   getGameDirectory: async () => '',
   getVersions: async () => ({ latest: '1.21.11', versions: ['1.21.11', '1.21.10', '1.21.8', '1.21.4'].map(id => ({ id, type: 'release' })) }),
   downloadVersion: async () => { throw new Error('Загрузка доступна в настольном приложении, запущенном через npm start.'); },
@@ -9,8 +9,25 @@ const desktopApi = window.luna || {
   },
   onDownloadProgress: () => () => {}
 };
+// Migrate pre-rebrand localStorage entries (Luna Visuals → ANGEL VISUALS) so
+// nicknames, selected versions and profile choices survive the rebrand.
+try {
+  const legacyKeys = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (key && key.startsWith('luna-')) legacyKeys.push(key);
+  }
+  for (const key of legacyKeys) {
+    const nextKey = `angel-${key.slice('luna-'.length)}`;
+    if (localStorage.getItem(nextKey) !== null) continue;
+    let value = localStorage.getItem(key);
+    if (key === 'luna-launch-profile' && value === 'luna-visuals') value = 'angel-visuals';
+    localStorage.setItem(nextKey, value);
+  }
+} catch { /* storage may be unavailable in restricted contexts */ }
+
 const pages = [...document.querySelectorAll('.page')];
-const windowApi = window.luna?.window;
+const windowApi = window.angel?.window;
 if (windowApi) {
   const minimize = document.getElementById('window-minimize');
   const maximize = document.getElementById('window-maximize');
@@ -43,7 +60,7 @@ navItems.forEach(item => item.addEventListener('click', () => setPage(item.datas
 document.querySelectorAll('[data-goto]').forEach(button => button.addEventListener('click', () => setPage(button.dataset.goto)));
 
 let activeLicenseProfile = null;
-function getNick() { return activeLicenseProfile?.name || localStorage.getItem('luna-nickname') || 'LunaPlayer'; }
+function getNick() { return activeLicenseProfile?.name || localStorage.getItem('angel-nickname') || 'AngelPlayer'; }
 
 function showLicenseStatus(message, isError = false) {
   const element = document.getElementById('license-message');
@@ -65,7 +82,7 @@ function applyLicenseProfile(profile) {
     badge.classList.remove('active');
     return;
   }
-  localStorage.setItem('luna-nickname', profile.name);
+  localStorage.setItem('angel-nickname', profile.name);
   nicknameInput.value = profile.name;
   updateNickUI(profile.name);
   name.textContent = profile.name;
@@ -75,9 +92,9 @@ function applyLicenseProfile(profile) {
 }
 
 async function refreshLicenseStatus() {
-  if (!window.luna?.auth) return;
+  if (!window.angel?.auth) return;
   try {
-    const status = await window.luna.auth.status();
+    const status = await window.angel.auth.status();
     if (!status.configured) showLicenseStatus('Сервис ключей ещё не подключён. Настройте Cloudflare Worker URL перед выдачей доступа.', true);
     if (status.profile) applyLicenseProfile(status.profile);
   } catch { /* license state is also checked by the main process before launch */ }
@@ -92,8 +109,8 @@ licenseForm.addEventListener('submit', async event => {
   submit.disabled = true;
   submit.textContent = 'Проверяем ключ…';
   try {
-    if (!window.luna?.auth) throw new Error('Активация доступна в установленном лаунчере.');
-    const result = await window.luna.auth.activate({ key: keyInput.value.trim(), profileName: nickInput.value.trim() });
+    if (!window.angel?.auth) throw new Error('Активация доступна в установленном лаунчере.');
+    const result = await window.angel.auth.activate({ key: keyInput.value.trim(), profileName: nickInput.value.trim() });
     applyLicenseProfile(result.profile);
     keyInput.value = '';
     showLicenseStatus(`Готово — профиль ${result.profile.name} создан и привязан к этому устройству.`);
@@ -105,7 +122,7 @@ licenseForm.addEventListener('submit', async event => {
   }
 });
 refreshLicenseStatus();
-window.luna?.getVersion?.().then(version => {
+window.angel?.getVersion?.().then(version => {
   document.getElementById('launcher-version').textContent = `v${version}`;
 }).catch(() => {});
 
@@ -126,28 +143,28 @@ function renderUpdateStatus(payload = {}) {
   else if (state === 'development') { updateTitle.textContent = 'Обновление недоступно в режиме разработки'; updateDetail.textContent = 'Автообновление работает в установленной версии лаунчера.'; }
   else if (state === 'unavailable') { updateTitle.textContent = 'Сервер обновлений не настроен'; updateDetail.textContent = 'Владелец должен опубликовать релиз с файлами обновления.'; }
 }
-if (window.luna?.updates) {
-  window.luna.updates.onStatus(renderUpdateStatus);
+if (window.angel?.updates) {
+  window.angel.updates.onStatus(renderUpdateStatus);
   updateCheck.addEventListener('click', async () => {
     updateCheck.disabled = true;
-    try { const result = await window.luna.updates.check(); if (result?.state === 'development' || result?.state === 'unavailable') renderUpdateStatus(result); }
+    try { const result = await window.angel.updates.check(); if (result?.state === 'development' || result?.state === 'unavailable') renderUpdateStatus(result); }
     catch (error) { renderUpdateStatus({ state: 'error', message: error.message }); }
     finally { updateCheck.disabled = false; }
   });
-  updateInstall.addEventListener('click', () => window.luna.updates.install());
+  updateInstall.addEventListener('click', () => window.angel.updates.install());
 } else {
   renderUpdateStatus({ state: 'development' });
 }
 function updateNickUI(nick) {
   document.getElementById('home-nick').textContent = nick;
   document.getElementById('profile-preview').textContent = nick;
-  document.getElementById('profile-avatar').textContent = (nick[0] || 'L').toUpperCase();
-  document.getElementById('home-avatar').textContent = (nick[0] || 'L').toUpperCase();
-  document.getElementById('home-nickname').value = localStorage.getItem('luna-nickname') || '';
+  document.getElementById('profile-avatar').textContent = (nick[0] || 'A').toUpperCase();
+  document.getElementById('home-avatar').textContent = (nick[0] || 'A').toUpperCase();
+  document.getElementById('home-nickname').value = localStorage.getItem('angel-nickname') || '';
 }
 updateNickUI(getNick());
 const nicknameInput = document.getElementById('nickname');
-nicknameInput.value = localStorage.getItem('luna-nickname') || '';
+nicknameInput.value = localStorage.getItem('angel-nickname') || '';
 const charCount = document.getElementById('char-count');
 function updateCharCount() { charCount.textContent = `${nicknameInput.value.length} / 16`; }
 nicknameInput.addEventListener('input', updateCharCount);
@@ -161,7 +178,7 @@ document.getElementById('profile-form').addEventListener('submit', event => {
     nicknameInput.addEventListener('input', () => nicknameInput.setCustomValidity(''), { once: true });
     return;
   }
-  localStorage.setItem('luna-nickname', nick);
+  localStorage.setItem('angel-nickname', nick);
   updateNickUI(nick);
   const message = document.getElementById('saved-message');
   message.classList.add('show');
@@ -177,7 +194,7 @@ document.getElementById('home-profile-form').addEventListener('submit', event =>
     input.addEventListener('input', () => input.setCustomValidity(''), { once: true });
     return;
   }
-  localStorage.setItem('luna-nickname', nick);
+  localStorage.setItem('angel-nickname', nick);
   updateNickUI(nick);
 });
 
@@ -186,7 +203,7 @@ const restorePlayButton = () => {
   playButton.disabled = false;
   playButton.innerHTML = '<span>▶</span> Запустить Minecraft <i>→</i>';
 };
-window.luna?.onGameProgress(payload => {
+window.angel?.onGameProgress(payload => {
   document.getElementById('home-download-status').textContent = payload.stage === 'error'
     ? 'Не удалось запустить игру. Попробуйте ещё раз.'
     : payload.message;
@@ -197,7 +214,7 @@ playButton.addEventListener('click', async () => {
   playButton.textContent = 'Подготавливаем Minecraft…';
   document.getElementById('home-download-status').textContent = 'Подготовка локальной legacy-сессии…';
   try {
-    const result = await window.luna.launchMinecraft({ versionId: 'luna-visuals-1.21.11', nickname: getNick() });
+    const result = await window.angel.launchMinecraft({ versionId: 'angel-visuals-1.21.11', nickname: getNick() });
     if (!result?.ok) throw new Error('Не удалось запустить игру.');
     document.getElementById('home-download-status').textContent = `Minecraft ${result.version} запускается`;
     restorePlayButton();
@@ -215,10 +232,10 @@ const progressStatus = document.getElementById('download-status');
 const progressPercent = document.getElementById('download-percent');
 const releaseCount = document.getElementById('release-count');
 const latestLabel = document.getElementById('latest-version');
-const selectedVersion = () => versionSelect.value || localStorage.getItem('luna-version') || latestVersion || '1.21.11';
-const LUNA_PROFILE_OPTION = 'luna-visuals';
-const LUNA_PROFILE_VERSION = '1.21.11';
-const LUNA_PROFILE_LAUNCH_ID = 'luna-visuals-1.21.11';
+const selectedVersion = () => versionSelect.value || localStorage.getItem('angel-version') || latestVersion || '1.21.11';
+const ANGEL_PROFILE_OPTION = 'angel-visuals';
+const ANGEL_PROFILE_VERSION = '1.21.11';
+const ANGEL_PROFILE_LAUNCH_ID = 'angel-visuals-1.21.11';
 const loaderSelect = document.getElementById('loader-select');
 const loaderVersionWrap = document.getElementById('loader-version-wrap');
 const loaderVersionSelect = document.getElementById('loader-version-select');
@@ -228,11 +245,11 @@ let installedLoaderProfiles = [];
 let availableLoaderVersions = [];
 const selectedLaunchVersion = () => {
   const selected = launchProfileSelect?.value;
-  if (selected === LUNA_PROFILE_OPTION) return LUNA_PROFILE_LAUNCH_ID;
+  if (selected === ANGEL_PROFILE_OPTION) return ANGEL_PROFILE_LAUNCH_ID;
   if (selected === 'vanilla') return selectedVersion();
-  return selected || localStorage.getItem(`luna-profile-${selectedVersion()}`) || selectedVersion();
+  return selected || localStorage.getItem(`angel-profile-${selectedVersion()}`) || selectedVersion();
 };
-const bootVersion = localStorage.getItem('luna-version') || '1.21.11';
+const bootVersion = localStorage.getItem('angel-version') || '1.21.11';
 desktopApi.getGameDirectory().then(value => { document.getElementById('game-dir-path').textContent = value || 'Только в настольном лаунчере'; }).catch(() => {});
 document.getElementById('copy-game-dir').addEventListener('click', async () => {
   const value = document.getElementById('game-dir-path').textContent;
@@ -240,7 +257,7 @@ document.getElementById('copy-game-dir').addEventListener('click', async () => {
   catch { setProgress('Не удалось скопировать путь. Выдели его вручную.', 0, true); }
 });
 document.getElementById('home-version').textContent = bootVersion;
-document.getElementById('home-download-status').textContent = localStorage.getItem(`luna-downloaded-${bootVersion}`) === 'true' ? 'Файл готов' : 'Ещё не загружен';
+document.getElementById('home-download-status').textContent = localStorage.getItem(`angel-downloaded-${bootVersion}`) === 'true' ? 'Файл готов' : 'Ещё не загружен';
 
 async function refreshInstalledProfiles(preferredId = '') {
   try { installedLoaderProfiles = await desktopApi.loaders.installed(); }
@@ -248,16 +265,16 @@ async function refreshInstalledProfiles(preferredId = '') {
   const minecraftVersion = selectedVersion();
   const profiles = installedLoaderProfiles.filter(profile => profile.minecraftVersion === minecraftVersion);
   const options = [];
-  if (minecraftVersion === LUNA_PROFILE_VERSION) options.push(new Option('Luna Visuals (1.21.11)', LUNA_PROFILE_OPTION));
+  if (minecraftVersion === ANGEL_PROFILE_VERSION) options.push(new Option('ANGEL VISUALS (1.21.11)', ANGEL_PROFILE_OPTION));
   options.push(new Option(`Vanilla ${minecraftVersion}`, 'vanilla'));
   for (const profile of profiles) options.push(new Option(`${profile.loader.toUpperCase()} · ${profile.id}`, profile.id));
   launchProfileSelect.replaceChildren(...options);
 
-  const saved = preferredId || localStorage.getItem('luna-launch-profile') || localStorage.getItem(`luna-profile-${minecraftVersion}`) || '';
-  const savedExists = saved === LUNA_PROFILE_OPTION && minecraftVersion === LUNA_PROFILE_VERSION
+  const saved = preferredId || localStorage.getItem('angel-launch-profile') || localStorage.getItem(`angel-profile-${minecraftVersion}`) || '';
+  const savedExists = saved === ANGEL_PROFILE_OPTION && minecraftVersion === ANGEL_PROFILE_VERSION
     || saved === 'vanilla'
     || profiles.some(profile => profile.id === saved);
-  const fallback = minecraftVersion === LUNA_PROFILE_VERSION ? LUNA_PROFILE_OPTION : 'vanilla';
+  const fallback = minecraftVersion === ANGEL_PROFILE_VERSION ? ANGEL_PROFILE_OPTION : 'vanilla';
   launchProfileSelect.value = savedExists ? saved : fallback;
 }
 
@@ -299,11 +316,11 @@ loaderInstallButton.addEventListener('click', async () => {
       optifineFile: loader === 'optifine' ? loaderVersionSelect.value : undefined
     });
     if (result.id) {
-      localStorage.setItem(`luna-profile-${selectedVersion()}`, result.id);
+      localStorage.setItem(`angel-profile-${selectedVersion()}`, result.id);
       await refreshInstalledProfiles(result.id);
       setProgress(`${loader.toUpperCase()} ${result.version} установлен · профиль ${result.id}`, 100, true);
     } else {
-      setProgress(`OptiFine installer открыт. Выбери папку игры Luna: ${document.getElementById('game-dir-path').textContent} и заверши установку.`, 100, true);
+      setProgress(`OptiFine installer открыт. Выбери папку игры Angel: ${document.getElementById('game-dir-path').textContent} и заверши установку.`, 100, true);
       document.getElementById('refresh-profiles').click();
     }
   } catch (error) {
@@ -316,9 +333,9 @@ loaderInstallButton.addEventListener('click', async () => {
 });
 launchProfileSelect.addEventListener('change', () => {
   const selected = launchProfileSelect.value;
-  localStorage.setItem('luna-launch-profile', selected);
-  const key = `luna-profile-${selectedVersion()}`;
-  if (selected === 'vanilla' || selected === LUNA_PROFILE_OPTION) localStorage.removeItem(key);
+  localStorage.setItem('angel-launch-profile', selected);
+  const key = `angel-profile-${selectedVersion()}`;
+  if (selected === 'vanilla' || selected === ANGEL_PROFILE_OPTION) localStorage.removeItem(key);
   else if (selected) localStorage.setItem(key, selected);
 });
 document.getElementById('refresh-profiles').addEventListener('click', () => refreshInstalledProfiles());
@@ -326,7 +343,7 @@ document.getElementById('open-optifine-page').addEventListener('click', () => de
 document.getElementById('choose-optifine-file').addEventListener('click', async () => {
   try {
     const result = await desktopApi.loaders.installLocalOptiFine(selectedVersion());
-    if (!result.canceled) setProgress(`OptiFine installer открыт. Выбери папку игры Luna: ${document.getElementById('game-dir-path').textContent} и заверши установку.`, 100, true);
+    if (!result.canceled) setProgress(`OptiFine installer открыт. Выбери папку игры Angel: ${document.getElementById('game-dir-path').textContent} и заверши установку.`, 100, true);
   } catch (error) {
     setProgress('Не удалось открыть OptiFine installer: ' + (error.message || 'неизвестная ошибка'), 0, true);
   }
@@ -335,9 +352,9 @@ document.getElementById('choose-optifine-file').addEventListener('click', async 
 function selectVersionInUI(id) {
   if (![...versionSelect.options].some(option => option.value === id)) return;
   versionSelect.value = id;
-  localStorage.setItem('luna-version', id);
+  localStorage.setItem('angel-version', id);
   document.getElementById('home-version').textContent = id;
-  const saved = localStorage.getItem(`luna-downloaded-${id}`) === 'true';
+  const saved = localStorage.getItem(`angel-downloaded-${id}`) === 'true';
   document.getElementById('home-version-type').textContent = saved ? 'Клиентский файл уже загружен' : 'Выбрать или загрузить версию';
   document.getElementById('home-download-status').textContent = saved ? 'Файл готов' : 'Ещё не загружен';
   if (launchProfileSelect) {
@@ -365,8 +382,8 @@ async function loadVersions() {
       option.textContent = item.id;
       return option;
     }));
-    const preferred = localStorage.getItem('luna-launch-profile') ? localStorage.getItem('luna-version') : '';
-    const initialVersion = manifestVersions.some(item => item.id === LUNA_PROFILE_VERSION) ? LUNA_PROFILE_VERSION : latestVersion;
+    const preferred = localStorage.getItem('angel-launch-profile') ? localStorage.getItem('angel-version') : '';
+    const initialVersion = manifestVersions.some(item => item.id === ANGEL_PROFILE_VERSION) ? ANGEL_PROFILE_VERSION : latestVersion;
     const chosen = manifestVersions.some(item => item.id === preferred) ? preferred : initialVersion;
     selectVersionInUI(chosen);
     versionSelect.disabled = false;
@@ -400,7 +417,7 @@ downloadButton.addEventListener('click', async () => {
   setProgress(`Загрузка Minecraft ${id}...`, 0);
   try {
     const result = await desktopApi.downloadVersion(id);
-    localStorage.setItem(`luna-downloaded-${id}`, 'true');
+    localStorage.setItem(`angel-downloaded-${id}`, 'true');
     selectVersionInUI(id);
     setProgress(result.alreadyDownloaded ? `Minecraft ${id} уже загружен` : `Minecraft ${id} загружен`, 100);
   } catch (error) {

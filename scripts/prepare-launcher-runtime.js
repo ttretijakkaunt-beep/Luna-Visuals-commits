@@ -8,7 +8,7 @@ const packageInfo = require('../package.json');
 const root = path.resolve(__dirname, '..');
 const bundleDir = path.join(root, 'build-assets');
 const modVersion = packageInfo.fabricModVersion;
-const modName = `luna-visuals-fabric-${modVersion}.jar`;
+const modName = `angel-visuals-fabric-${modVersion}.jar`;
 const apiVersion = packageInfo.fabricApiVersion;
 const loaderVersion = readGradleProperty('loader_version');
 const gameVersion = '1.21.11';
@@ -29,8 +29,8 @@ function validateJar(file, type) {
   if (!entry) throw new Error(`${path.basename(file)} does not contain fabric.mod.json`);
   const metadata = JSON.parse(entry.getData().toString('utf8'));
   if (type === 'mod') {
-    if (metadata.id !== 'luna_visuals' || metadata.version !== modVersion || metadata.depends?.minecraft !== '~1.21.11') {
-      throw new Error(`Luna Visuals JAR does not match version ${modVersion} for Minecraft 1.21.11`);
+    if (metadata.id !== 'angel_visuals' || metadata.version !== modVersion || metadata.depends?.minecraft !== '~1.21.11') {
+      throw new Error(`ANGEL VISUALS JAR does not match version ${modVersion} for Minecraft 1.21.11`);
     }
   } else if (metadata.id !== 'fabric-api' || metadata.version !== apiVersion) {
     throw new Error('Downloaded Fabric API JAR failed validation');
@@ -40,7 +40,7 @@ function validateJar(file, type) {
 function request(url, redirects = 0) {
   if (redirects > 8) return Promise.reject(new Error('Too many redirects while downloading launcher runtime files'));
   return new Promise((resolve, reject) => {
-    const req = https.get(url, { headers: { 'User-Agent': 'LunaVisualsClient/0.1' } }, response => {
+    const req = https.get(url, { headers: { 'User-Agent': 'AngelVisualsClient/0.1' } }, response => {
       if (response.statusCode >= 300 && response.statusCode < 400 && response.headers.location) {
         response.resume();
         return resolve(request(new URL(response.headers.location, url).href, redirects + 1));
@@ -146,10 +146,10 @@ async function main() {
     localCandidates: [
       path.join(root, 'fabric-mod', 'build', 'obfuscated-libs', modName),
       path.join(root, 'fabric-mod', 'build', 'libs', modName),
-      path.join(bundleDir, 'luna-visuals-fabric.jar')
+      path.join(bundleDir, 'angel-visuals-fabric.jar')
     ],
     url: modUrl,
-    destination: path.join(bundleDir, 'luna-visuals-fabric.jar'),
+    destination: path.join(bundleDir, 'angel-visuals-fabric.jar'),
     type: 'mod'
   });
   await stageFile({
@@ -167,7 +167,7 @@ async function main() {
   if (!libraryFiles.some(file => String(file).endsWith('.jar'))) {
     throw new Error('Fabric runtime profile contains no staged libraries');
   }
-  console.log(`Bundled and validated Luna Visuals, Fabric API, Fabric profile, and ${libraryFiles.filter(file => String(file).endsWith('.jar')).length} Fabric libraries.`);
+  console.log(`Bundled and validated ANGEL VISUALS, Fabric API, Fabric profile, and ${libraryFiles.filter(file => String(file).endsWith('.jar')).length} Fabric libraries.`);
 }
 
 main().catch(error => {

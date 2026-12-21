@@ -1,11 +1,15 @@
-name = "luna-visuals-auth"
+name = "angel-visuals-auth"
+# Rebrand note: workers deployed before ANGEL VISUALS used the name
+# "luna-visuals-auth". Keep the previous name (or migrate the D1 binding and
+# custom domain) when updating an existing deployment in place — changing
+# `name` creates a brand-new Worker on the next `wrangler deploy`.
 main = "src/index.js"
 compatibility_date = "2026-12-18"
 workers_dev = true
 
 [[d1_databases]]
 binding = "DB"
-database_name = "luna-visuals-auth"
+database_name = "angel-visuals-auth"
 database_id = "REPLACE_WITH_D1_DATABASE_ID"
 
 [vars]

@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
-  "id": "luna_visuals",
+  "id": "angel_visuals",
   "version": "${version}",
-  "name": "Luna Visuals",
-  "description": "Luna Visuals Client — black & violet visual modules with a ClickGUI.",
+  "name": "ANGEL VISUALS",
+  "description": "ANGEL VISUALS Client — black & violet visual modules with a ClickGUI.",
   "authors": [
-    "Luna"
+    "Angel"
   ],
   "license": "All-Rights-Reserved",
-  "icon": "assets/luna_visuals/icon.png",
+  "icon": "assets/angel_visuals/icon.png",
   "environment": "client",
   "entrypoints": {
     "main": [
-      "com.lunavisuals.client.LunaVisuals"
+      "com.angelvisuals.client.AngelVisuals"
     ]
   },
   "depends": {
@@ -22,7 +22,7 @@
     "fabric-api": "*"
   },
   "mixins": [
-    "luna_visuals_mixins.json"
+    "angel_visuals_mixins.json"
   ],
-  "accessWidener": "luna_visuals.accesswidener"
+  "accessWidener": "angel_visuals.accesswidener"
 }

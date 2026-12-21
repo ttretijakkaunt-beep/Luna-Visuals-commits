@@ -1,27 +1,30 @@
 {
-  "name": "luna-visuals-client",
-  "version": "0.1.24",
+  "name": "angel-visuals-client",
+  "version": "0.1.25",
   "private": true,
-  "description": "Luna Visuals Client launcher prototype",
-  "author": "Luna Visuals",
-  "fabricModVersion": "0.1.24",
+  "description": "ANGEL VISUALS Client launcher prototype",
+  "author": "ANGEL VISUALS",
+  "fabricModVersion": "0.1.25",
   "fabricApiVersion": "0.141.7+1.21.11",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
     "prepare:runtime": "node scripts/prepare-launcher-runtime.js",
     "obfuscate": "node scripts/obfuscate-launcher.js",
+    "test": "node scripts/verify-source.js",
     "build": "npm run prepare:runtime && npm run obfuscate && electron-builder --win nsis --publish never",
     "dist:win": "npm run build"
   },
   "devDependencies": {
     "electron": "^37.2.6",
     "electron-builder": "^26.0.12",
-    "javascript-obfuscator": "^4.2.2"
+    "java-parser": "^2.3.0",
+    "javascript-obfuscator": "^4.2.2",
+    "js-yaml": "^4.1.0"
   },
   "build": {
     "appId": "com.lunavisuals.client",
-    "productName": "Luna Visuals Client",
+    "productName": "ANGEL VISUALS Client",
     "directories": {
       "output": "release"
     },
@@ -37,8 +40,8 @@
     ],
     "extraResources": [
       {
-        "from": "build-assets/luna-visuals-fabric.jar",
-        "to": "luna-visuals-fabric.jar"
+        "from": "build-assets/angel-visuals-fabric.jar",
+        "to": "angel-visuals-fabric.jar"
       },
       {
         "from": "build-assets/fabric-api.jar",
@@ -67,7 +70,7 @@
     ],
     "win": {
       "target": "nsis",
-      "artifactName": "Luna-Visuals-Client-Setup-${version}.${ext}"
+      "artifactName": "Angel-Visuals-Client-Setup-${version}.${ext}"
     },
     "nsis": {
       "oneClick": false,

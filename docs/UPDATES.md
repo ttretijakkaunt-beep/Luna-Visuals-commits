@@ -15,6 +15,7 @@ The version at the bottom-left of the launcher sidebar is read from `app.getVers
 
 ## Notes
 
+- Starting with `0.1.25` (ANGEL VISUALS rebrand) the installer artifact is named `Angel-Visuals-Client-Setup-<version>.exe` instead of `Luna-Visuals-Client-Setup-<version>.exe`. This is safe for updates: `latest.yml` is regenerated with every release and points at the new file name.
 - The existing `v0.1.2` release predates updater metadata. Automatic updates become available once a newer release with the full artifact set has been published.
 - A Windows installer update replaces the installed launcher and then restarts it. The game files and user data stored under Electron's `userData` directory are not part of the installer update.
 - Auto-update delivery depends on GitHub being reachable. There is no fallback update server configured.

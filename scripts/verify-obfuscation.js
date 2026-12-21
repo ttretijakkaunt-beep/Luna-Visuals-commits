@@ -21,10 +21,10 @@ for (const name of mixinClasses) {
 }
 
 const leakedImplementationNames = [
-  'com/lunavisuals/client/modules/core/combat/KillAura.class',
-  'com/lunavisuals/client/api/nullcry/uiClient/clickGui/components/panel/PanelComponent.class',
-  'com/lunavisuals/client/api/nullcry/modules/ModuleManager.class',
-  'com/lunavisuals/other/customUser/LicenseGate.class'
+  'com/angelvisuals/client/modules/core/combat/KillAura.class',
+  'com/angelvisuals/client/api/nullcry/uiClient/clickGui/components/panel/PanelComponent.class',
+  'com/angelvisuals/client/api/nullcry/modules/ModuleManager.class',
+  'com/angelvisuals/other/customUser/LicenseGate.class'
 ];
 for (const name of leakedImplementationNames) {
   if (entries.has(name)) throw new Error(`Implementation class was not obfuscated: ${name}`);

@@ -1,6 +1,6 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
-contextBridge.exposeInMainWorld('luna', {
+contextBridge.exposeInMainWorld('angel', {
   getVersion: () => ipcRenderer.invoke('app:version'),
   window: {
     minimize: () => ipcRenderer.invoke('window:minimize'),

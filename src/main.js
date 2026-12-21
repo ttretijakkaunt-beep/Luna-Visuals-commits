@@ -8,6 +8,7 @@ const { launchMinecraft, findJava } = require('./game-launcher');
 const loaderManager = require('./loader-manager');
 const authConfig = require('./auth-config.json');
 const { setupUpdater } = require('./updater');
+const { migrateLegacyUserData } = require('./migration');
 
 const MANIFEST_URL = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json';
 let mainWindow;
@@ -25,7 +26,9 @@ ipcMain.handle('updates:install', () => {
 });
 
 function authApiBase() {
-  const value = String(process.env.LUNA_AUTH_API_URL || authConfig.apiBaseUrl || '').trim().replace(/\/+$/, '');
+  // ANGEL_AUTH_API_URL is the current name; LUNA_AUTH_API_URL keeps pre-rebrand
+  // deployments working until their environment is updated.
+  const value = String(process.env.ANGEL_AUTH_API_URL || process.env.LUNA_AUTH_API_URL || authConfig.apiBaseUrl || '').trim().replace(/\/+$/, '');
   if (!value) throw new Error('Сервис ключей ещё не настроен. Владелец должен развернуть Cloudflare Worker и указать его URL.');
   const url = new URL(value);
   if (url.protocol !== 'https:' || url.username || url.password) throw new Error('Адрес сервиса ключей должен быть безопасным HTTPS URL.');
@@ -73,7 +76,7 @@ async function authRequest(route, body) {
 
 ipcMain.handle('auth:status', () => {
   const stored = readAuthStore();
-  return { configured: Boolean(process.env.LUNA_AUTH_API_URL || authConfig.apiBaseUrl), profile: stored?.profile || null };
+  return { configured: Boolean(process.env.ANGEL_AUTH_API_URL || process.env.LUNA_AUTH_API_URL || authConfig.apiBaseUrl), profile: stored?.profile || null };
 });
 
 ipcMain.handle('auth:activate', async (_event, { key, profileName } = {}) => {
@@ -114,7 +117,7 @@ function launchInstaller(javaPath, installerPath, cwd) {
   });
 }
 
-function offlineAccount(nickname = 'LunaPlayer') {
+function offlineAccount(nickname = 'AngelPlayer') {
   const name = String(nickname).trim();
   if (!/^[A-Za-z0-9_]{3,16}$/.test(name)) throw new Error('Никнейм должен содержать 3–16 латинских букв, цифр или _.');
   const bytes = crypto.createHash('md5').update(`OfflinePlayer:${name}`, 'utf8').digest();
@@ -126,11 +129,11 @@ function offlineAccount(nickname = 'LunaPlayer') {
 }
 
 ipcMain.handle('game:launch', async (event, options = {}) => {
-  const versionId = 'luna-visuals-1.21.11';
+  const versionId = 'angel-visuals-1.21.11';
   try {
     const licensed = await verifiedLicense();
     const gameDir = getGameDir();
-    const sessionPath = path.join(gameDir, 'config', 'luna_visuals', 'auth-session.json');
+    const sessionPath = path.join(gameDir, 'config', 'angel_visuals', 'auth-session.json');
     await fs.promises.mkdir(path.dirname(sessionPath), { recursive: true });
     await fs.promises.writeFile(sessionPath, JSON.stringify({
       apiBaseUrl: authApiBase(),
@@ -138,6 +141,10 @@ ipcMain.handle('game:launch', async (event, options = {}) => {
       token: licensed.token,
       profile: licensed.profile
     }), { mode: 0o600 });
+    // Remove the pre-rebrand session file; the current mod only reads the
+    // angel_visuals namespace (LicenseGate still falls back to the legacy path
+    // for mixed installs).
+    await fs.promises.rm(path.join(gameDir, 'config', 'luna_visuals', 'auth-session.json'), { force: true }).catch(() => {});
     return await launchMinecraft({ app, sender: event.sender, versionId, account: offlineAccount(licensed.profile.name) });
   } catch (error) {
     const logPath = path.join(app.getPath('userData'), 'launcher.log');
@@ -157,7 +164,7 @@ function createWindow() {
     minWidth: 900,
     minHeight: 620,
     backgroundColor: '#090c14',
-    title: 'Luna Visuals Client',
+    title: 'ANGEL VISUALS Client',
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -171,7 +178,7 @@ function createWindow() {
 
 function getJson(url) {
   return new Promise((resolve, reject) => {
-    https.get(url, { headers: { 'User-Agent': 'LunaVisualsClient/0.1' } }, response => {
+    https.get(url, { headers: { 'User-Agent': 'AngelVisualsClient/0.1' } }, response => {
       if (response.statusCode >= 300 && response.statusCode < 400 && response.headers.location) {
         response.resume();
         return resolve(getJson(response.headers.location));
@@ -192,7 +199,7 @@ function getJson(url) {
 
 function downloadFile(url, target, onProgress) {
   return new Promise((resolve, reject) => {
-    const request = https.get(url, { headers: { 'User-Agent': 'LunaVisualsClient/0.1' } }, response => {
+    const request = https.get(url, { headers: { 'User-Agent': 'AngelVisualsClient/0.1' } }, response => {
       if (response.statusCode >= 300 && response.statusCode < 400 && response.headers.location) {
         response.resume();
         return resolve(downloadFile(response.headers.location, target, onProgress));
@@ -238,7 +245,7 @@ ipcMain.handle('versions:download', async (event, versionId) => {
   const client = details.downloads?.client;
   if (!client?.url) throw new Error('Для этой версии не найден клиентский JAR');
 
-  const folder = path.join(app.getPath('userData'), 'Luna Visuals Client', '.minecraft', 'versions', versionId);
+  const folder = path.join(app.getPath('userData'), 'ANGEL VISUALS Client', '.minecraft', 'versions', versionId);
   fs.mkdirSync(folder, { recursive: true });
   const target = path.join(folder, `${versionId}.jar`);
   if (fs.existsSync(target) && fs.statSync(target).size > 0) return { alreadyDownloaded: true, path: target };
@@ -248,7 +255,7 @@ ipcMain.handle('versions:download', async (event, versionId) => {
   return { alreadyDownloaded: false, path: target, size: fs.statSync(target).size };
 });
 
-const getGameDir = () => path.join(app.getPath('userData'), 'Luna Visuals Client', '.minecraft');
+const getGameDir = () => path.join(app.getPath('userData'), 'ANGEL VISUALS Client', '.minecraft');
 ipcMain.handle('game:directory', () => getGameDir());
 ipcMain.handle('loaders:list', async (_event, { loader, minecraftVersion }) => {
   if (loader === 'fabric') return loaderManager.listFabricVersions(minecraftVersion);
@@ -268,7 +275,7 @@ ipcMain.handle('loaders:install', async (_event, options = {}) => {
     const installer = await loaderManager.downloadOptiFine(minecraftVersion, optifineFile, gameDir);
     const java = await findJava(gameDir, 8);
     const pid = await launchInstaller(java, installer.path, gameDir);
-    return { ...installer, installerStarted: true, pid, note: 'В окне установщика укажи папку Luna Visuals Client/.minecraft и нажми Install.' };
+    return { ...installer, installerStarted: true, pid, note: 'В окне установщика укажи папку ANGEL VISUALS Client/.minecraft и нажми Install.' };
   }
   throw new Error('Неизвестный загрузчик.');
 });
@@ -311,6 +318,7 @@ ipcMain.handle('optifine:install-local', async (_event, minecraftVersion) => {
 });
 
 app.whenReady().then(() => {
+  migrateLegacyUserData(app.getPath('appData'), app.getPath('userData'));
   updaterController = setupUpdater(app, () => mainWindow);
   createWindow();
   if (app.isPackaged) setTimeout(() => updaterController.check().catch(error => console.error('Update check failed:', error)), 3500);

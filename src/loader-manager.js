@@ -6,7 +6,7 @@ const crypto = require('node:crypto');
 function request(url, responseType = 'text', redirects = 0) {
   if (redirects > 8) return Promise.reject(new Error('Слишком много перенаправлений при обращении к каталогу загрузчика.'));
   return new Promise((resolve, reject) => {
-    const req = https.get(url, { headers: { 'User-Agent': 'LunaVisualsClient/0.2' } }, response => {
+    const req = https.get(url, { headers: { 'User-Agent': 'AngelVisualsClient/0.2' } }, response => {
       if (response.statusCode >= 300 && response.statusCode < 400 && response.headers.location) {
         response.resume();
         return resolve(request(new URL(response.headers.location, url).href, responseType, redirects + 1));
@@ -118,7 +118,7 @@ async function installForge(minecraftVersion, forgeVersion, gameDir, javaPath) {
     } catch {}
   }
   candidates.sort((a, b) => b.modified - a.modified);
-  if (!candidates.length) throw new Error('Forge установщик завершился, но профиль не найден. Попробуй установить Forge вручную в папку игры Luna.');
+  if (!candidates.length) throw new Error('Forge установщик завершился, но профиль не найден. Попробуй установить Forge вручную в папку игры Angel.');
   return { id: candidates[0].id, minecraftVersion, loader: 'forge', version: forgeVersion, profilePath: candidates[0].profilePath };
 }
 
