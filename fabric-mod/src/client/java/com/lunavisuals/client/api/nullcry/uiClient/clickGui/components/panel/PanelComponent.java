@@ -70,7 +70,7 @@ public class PanelComponent extends Component {
     private static final float PADDING_TOP = 1f;
     private static final float PADDING_SIDE = 2.5f;
     private static final float ROW_GAP = 2.5f;
-    private static final float BASE_MODULE_WIDTH = 136f;
+    private static final float BASE_MODULE_WIDTH = 240f;
     private final Animation descriptionAnimation = new SineOutAnimation().setMs(220).setValue(1f);
     public static String hoveredDescription = null;
 

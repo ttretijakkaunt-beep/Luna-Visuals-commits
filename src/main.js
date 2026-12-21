@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, safeStorage } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const https = require('node:https');
@@ -6,9 +6,95 @@ const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { launchMinecraft, findJava } = require('./game-launcher');
 const loaderManager = require('./loader-manager');
+const authConfig = require('./auth-config.json');
+const { setupUpdater } = require('./updater');
 
 const MANIFEST_URL = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json';
 let mainWindow;
+let updaterController;
+
+ipcMain.handle('app:version', () => app.getVersion());
+ipcMain.handle('updates:check', async () => {
+  if (!updaterController) return { state: app.isPackaged ? 'unavailable' : 'development' };
+  return updaterController.check();
+});
+ipcMain.handle('updates:install', () => {
+  if (!updaterController) throw new Error('Обновления доступны только в установленной версии лаунчера.');
+  updaterController.install();
+  return { ok: true };
+});
+
+function authApiBase() {
+  const value = String(process.env.LUNA_AUTH_API_URL || authConfig.apiBaseUrl || '').trim().replace(/\/+$/, '');
+  if (!value) throw new Error('Сервис ключей ещё не настроен. Владелец должен развернуть Cloudflare Worker и указать его URL.');
+  const url = new URL(value);
+  if (url.protocol !== 'https:' || url.username || url.password) throw new Error('Адрес сервиса ключей должен быть безопасным HTTPS URL.');
+  return url.toString().replace(/\/+$/, '');
+}
+
+function authStorePath() {
+  return path.join(app.getPath('userData'), 'license.dat');
+}
+
+function readAuthStore() {
+  try {
+    if (!safeStorage.isEncryptionAvailable()) throw new Error('Защищённое хранилище недоступно.');
+    const encrypted = fs.readFileSync(authStorePath());
+    return JSON.parse(safeStorage.decryptString(encrypted));
+  } catch { return null; }
+}
+
+function writeAuthStore(value) {
+  if (!safeStorage.isEncryptionAvailable()) throw new Error('Не удалось включить системное шифрование для профиля.');
+  const encrypted = safeStorage.encryptString(JSON.stringify(value));
+  fs.mkdirSync(path.dirname(authStorePath()), { recursive: true });
+  fs.writeFileSync(authStorePath(), encrypted, { mode: 0o600 });
+}
+
+function getDeviceId() {
+  const stored = readAuthStore();
+  if (stored?.deviceId) return stored.deviceId;
+  const deviceId = crypto.randomUUID();
+  writeAuthStore({ deviceId });
+  return deviceId;
+}
+
+async function authRequest(route, body) {
+  const response = await fetch(`${authApiBase()}${route}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(10000)
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.message || 'Не удалось проверить ключ.');
+  return result;
+}
+
+ipcMain.handle('auth:status', () => {
+  const stored = readAuthStore();
+  return { configured: Boolean(process.env.LUNA_AUTH_API_URL || authConfig.apiBaseUrl), profile: stored?.profile || null };
+});
+
+ipcMain.handle('auth:activate', async (_event, { key, profileName } = {}) => {
+  if (typeof key !== 'string' || key.length > 100) throw new Error('Введите корректный ключ.');
+  if (typeof profileName !== 'string' || !/^[A-Za-z0-9_]{3,16}$/.test(profileName.trim())) {
+    throw new Error('Никнейм профиля: 3–16 латинских букв, цифр или _.');
+  }
+  const deviceId = getDeviceId();
+  const result = await authRequest('/v1/activate', { key, deviceId, profileName: profileName.trim() });
+  if (!result.token || !result.profile?.name || !result.profile?.uid) throw new Error('Сервис вернул некорректный профиль.');
+  writeAuthStore({ deviceId, token: result.token, profile: result.profile, expiresAt: result.expiresAt });
+  return { profile: result.profile, expiresAt: result.expiresAt };
+});
+
+async function verifiedLicense() {
+  const stored = readAuthStore();
+  if (!stored?.token || !stored.deviceId || !stored.profile) throw new Error('Сначала активируйте ключ в разделе «Профиль».');
+  const result = await authRequest('/v1/verify', { token: stored.token, deviceId: stored.deviceId });
+  if (result.valid !== true || !result.profile?.name) throw new Error('Лицензия не подтверждена. Введите ключ повторно.');
+  return { ...stored, profile: result.profile };
+}
 
 ipcMain.handle('window:minimize', event => BrowserWindow.fromWebContents(event.sender)?.minimize());
 ipcMain.handle('window:toggle-maximize', event => {
@@ -41,9 +127,18 @@ function offlineAccount(nickname = 'LunaPlayer') {
 
 ipcMain.handle('game:launch', async (event, options = {}) => {
   const versionId = 'luna-visuals-1.21.11';
-  const nickname = options && typeof options === 'object' ? options.nickname : 'LunaPlayer';
   try {
-    return await launchMinecraft({ app, sender: event.sender, versionId, account: offlineAccount(nickname) });
+    const licensed = await verifiedLicense();
+    const gameDir = getGameDir();
+    const sessionPath = path.join(gameDir, 'config', 'luna_visuals', 'auth-session.json');
+    await fs.promises.mkdir(path.dirname(sessionPath), { recursive: true });
+    await fs.promises.writeFile(sessionPath, JSON.stringify({
+      apiBaseUrl: authApiBase(),
+      deviceId: licensed.deviceId,
+      token: licensed.token,
+      profile: licensed.profile
+    }), { mode: 0o600 });
+    return await launchMinecraft({ app, sender: event.sender, versionId, account: offlineAccount(licensed.profile.name) });
   } catch (error) {
     const logPath = path.join(app.getPath('userData'), 'launcher.log');
     await fs.promises.mkdir(path.dirname(logPath), { recursive: true });
@@ -216,7 +311,9 @@ ipcMain.handle('optifine:install-local', async (_event, minecraftVersion) => {
 });
 
 app.whenReady().then(() => {
+  updaterController = setupUpdater(app, () => mainWindow);
   createWindow();
+  if (app.isPackaged) setTimeout(() => updaterController.check().catch(error => console.error('Update check failed:', error)), 3500);
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });

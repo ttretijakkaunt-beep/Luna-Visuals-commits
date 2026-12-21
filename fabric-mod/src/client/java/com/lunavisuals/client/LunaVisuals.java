@@ -30,7 +30,7 @@ import com.lunavisuals.client.modules.core.combat.killaura.attack.AttackPerpetra
 import com.lunavisuals.client.modules.core.combat.killaura.attack.IdealHitUtil;
 import com.lunavisuals.client.modules.core.combat.killaura.rotation.neuro.NeuroRotationManager;
 import com.lunavisuals.other.DiscordManager;
-import com.lunavisuals.other.customUser.ProfileType;
+import com.lunavisuals.other.customUser.LicenseGate;
 import com.lunavisuals.other.customUser.UserProfile;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -181,7 +181,7 @@ public class LunaVisuals implements ModInitializer, ClientApi {
 
     void initClientServices() {
         clientInfo = new ClientInfo("LunaVisuals", "1.6.8", "/assets/luna_visuals/", mode == BuildType.BUILD ? ClientInfo.BuildType.Beta : ClientInfo.BuildType.Private);
-        userProfile = ProfileType.Developer.createProfile();
+        userProfile = LicenseGate.verifyAndCreateProfile();
         discordManager = new DiscordManager();
         discordManager.start();
     }

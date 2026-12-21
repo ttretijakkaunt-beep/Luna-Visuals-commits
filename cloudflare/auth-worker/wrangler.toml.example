@@ -1,0 +1,14 @@
+name = "luna-visuals-auth"
+main = "src/index.js"
+compatibility_date = "2026-12-18"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "luna-visuals-auth"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+
+[vars]
+# Set these as encrypted Worker secrets instead of putting them here:
+# wrangler secret put ADMIN_TOKEN
+# wrangler secret put TOKEN_SECRET

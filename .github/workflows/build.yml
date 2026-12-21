@@ -12,6 +12,8 @@ on:
     branches:
       - main
       - arena/9a4db04c-luna-visuals-commits
+    tags:
+      - 'v*'
 
 permissions:
   contents: write
@@ -98,7 +100,7 @@ jobs:
           retention-days: 14
 
       - name: Publish installer to GitHub Releases
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_release }}
+        if: ${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release) }}
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -107,14 +109,17 @@ jobs:
         run: |
           $package = Get-Content package.json -Raw | ConvertFrom-Json
           $version = $package.version
-          $tag = "v$version"
+          $tag = if ($env:GITHUB_REF -like "refs/tags/v*") { $env:GITHUB_REF.Substring("refs/tags/".Length) } else { "v$version" }
+          if ($tag -ne "v$version") { throw "Release tag $tag does not match package.json version v$version. Bump package.json before tagging." }
           $installer = Get-ChildItem -Path release -Filter "Luna-Visuals-Client-Setup-$version.exe" | Select-Object -First 1
           $modJar = Get-ChildItem -Path fabric-mod/build/libs -Filter "luna-visuals-fabric-$($package.fabricModVersion).jar" | Select-Object -First 1
           if (-not $installer) { throw "Installer not found: release/Luna-Visuals-Client-Setup-$version.exe" }
           if (-not $modJar) { throw "Fabric mod JAR not found in fabric-mod/build/libs" }
           $fabricApiJar = Join-Path $PWD "build-assets/fabric-api.jar"
           if (-not (Test-Path $fabricApiJar)) { throw "Bundled Fabric API JAR not found: $fabricApiJar" }
-          $assets = @($installer.FullName, $modJar.FullName, $fabricApiJar)
+          $updaterAssets = Get-ChildItem -Path release -File | Where-Object { $_.Name -match '^(Luna-Visuals-Client-Setup-.*\.exe|latest\.yml|.*\.blockmap)$' }
+          if (-not ($updaterAssets | Where-Object { $_.Name -eq 'latest.yml' })) { throw "Updater metadata latest.yml was not generated. Check electron-builder publish config." }
+          $assets = @($updaterAssets.FullName) + @($modJar.FullName, $fabricApiJar)
 
           gh release view $tag --repo $env:GH_REPO *> $null
           if ($LASTEXITCODE -eq 0) {

@@ -71,7 +71,7 @@ public class ClickGuiScreen extends Screen implements ClientApi {
     final float sideGap = 8f;
 
     // Total layout width for centering
-    final float totalWidth = themeEditorWidth + sideGap + panelsWidth + sideGap + configManagerWidth;
+    final float totalWidth = panelsWidth;
 
     Supplier<Float> baseX = () -> (mc.getWindow().getScaledWidth() - totalWidth) / 2;
     Supplier<Float> baseY = () -> (mc.getWindow().getScaledHeight() - panelsHeight) / 2;
@@ -106,7 +106,7 @@ public class ClickGuiScreen extends Screen implements ClientApi {
             themeEditor.position(bx, by).size(themeEditorWidth, panelsHeight);
 
             // Main panels - center
-            float panelsX = bx + themeEditorWidth + sideGap;
+            float panelsX = bx;
             panelsLayer.position(panelsX, by).size(panelsWidth, panelsHeight);
 
             // Search bar - below center panels

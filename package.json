@@ -1,10 +1,10 @@
 {
   "name": "luna-visuals-client",
-  "version": "0.1.2",
+  "version": "0.1.21",
   "private": true,
   "description": "Luna Visuals Client launcher prototype",
   "author": "Luna Visuals",
-  "fabricModVersion": "0.1.2",
+  "fabricModVersion": "0.1.21",
   "fabricApiVersion": "0.141.7+1.21.11",
   "main": "src/main.js",
   "scripts": {
@@ -28,11 +28,34 @@
       "package.json"
     ],
     "extraResources": [
-      { "from": "build-assets/luna-visuals-fabric.jar", "to": "luna-visuals-fabric.jar" },
-      { "from": "build-assets/fabric-api.jar", "to": "fabric-api.jar" },
-      { "from": "build-assets/fabric-profile.json", "to": "fabric-profile.json" },
-      { "from": "build-assets/fabric-libraries", "to": "fabric-libraries" },
-      { "from": "build-assets/java-runtime", "to": "java-runtime" }
+      {
+        "from": "build-assets/luna-visuals-fabric.jar",
+        "to": "luna-visuals-fabric.jar"
+      },
+      {
+        "from": "build-assets/fabric-api.jar",
+        "to": "fabric-api.jar"
+      },
+      {
+        "from": "build-assets/fabric-profile.json",
+        "to": "fabric-profile.json"
+      },
+      {
+        "from": "build-assets/fabric-libraries",
+        "to": "fabric-libraries"
+      },
+      {
+        "from": "build-assets/java-runtime",
+        "to": "java-runtime"
+      }
+    ],
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "ttretijakkaunt-beep",
+        "repo": "Luna-Visuals-commits",
+        "releaseType": "release"
+      }
     ],
     "win": {
       "target": "nsis",
@@ -44,6 +67,7 @@
     }
   },
   "dependencies": {
-    "adm-zip": "^0.5.16"
+    "adm-zip": "^0.5.16",
+    "electron-updater": "^6.8.11"
   }
 }

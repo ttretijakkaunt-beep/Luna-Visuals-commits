@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('luna', {
+  getVersion: () => ipcRenderer.invoke('app:version'),
   window: {
     minimize: () => ipcRenderer.invoke('window:minimize'),
     toggleMaximize: () => ipcRenderer.invoke('window:toggle-maximize'),
@@ -8,6 +9,19 @@ contextBridge.exposeInMainWorld('luna', {
     isMaximized: () => ipcRenderer.invoke('window:is-maximized')
   },
   launchMinecraft: versionId => ipcRenderer.invoke('game:launch', versionId),
+  auth: {
+    status: () => ipcRenderer.invoke('auth:status'),
+    activate: credentials => ipcRenderer.invoke('auth:activate', credentials)
+  },
+  updates: {
+    check: () => ipcRenderer.invoke('updates:check'),
+    install: () => ipcRenderer.invoke('updates:install'),
+    onStatus: callback => {
+      const listener = (_event, payload) => callback(payload);
+      ipcRenderer.on('updates:status', listener);
+      return () => ipcRenderer.removeListener('updates:status', listener);
+    }
+  },
   getGameDirectory: () => ipcRenderer.invoke('game:directory'),
   onGameProgress: callback => {
     const listener = (_event, payload) => callback(payload);

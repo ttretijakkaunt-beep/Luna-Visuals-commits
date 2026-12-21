@@ -42,7 +42,102 @@ function setPage(name) {
 navItems.forEach(item => item.addEventListener('click', () => setPage(item.dataset.page)));
 document.querySelectorAll('[data-goto]').forEach(button => button.addEventListener('click', () => setPage(button.dataset.goto)));
 
-function getNick() { return localStorage.getItem('luna-nickname') || 'LunaPlayer'; }
+let activeLicenseProfile = null;
+function getNick() { return activeLicenseProfile?.name || localStorage.getItem('luna-nickname') || 'LunaPlayer'; }
+
+function showLicenseStatus(message, isError = false) {
+  const element = document.getElementById('license-message');
+  element.textContent = message;
+  element.classList.toggle('error', isError);
+  element.classList.add('show');
+}
+
+function applyLicenseProfile(profile) {
+  activeLicenseProfile = profile || null;
+  const name = document.getElementById('license-profile-name');
+  const meta = document.getElementById('license-profile-meta');
+  const badge = document.getElementById('license-badge');
+  const nicknameInput = document.getElementById('license-profile-input');
+  if (!profile) {
+    name.textContent = 'Ключ не активирован';
+    meta.textContent = 'Введите выданный ключ — лаунчер создаст и привяжет профиль к этому устройству.';
+    badge.textContent = 'НЕ АКТИВЕН';
+    badge.classList.remove('active');
+    return;
+  }
+  localStorage.setItem('luna-nickname', profile.name);
+  nicknameInput.value = profile.name;
+  updateNickUI(profile.name);
+  name.textContent = profile.name;
+  meta.textContent = `Профиль №${profile.uid} · ключ активирован на этом устройстве`;
+  badge.innerHTML = '<i></i> АКТИВЕН';
+  badge.classList.add('active');
+}
+
+async function refreshLicenseStatus() {
+  if (!window.luna?.auth) return;
+  try {
+    const status = await window.luna.auth.status();
+    if (!status.configured) showLicenseStatus('Сервис ключей ещё не подключён. Настройте Cloudflare Worker URL перед выдачей доступа.', true);
+    if (status.profile) applyLicenseProfile(status.profile);
+  } catch { /* license state is also checked by the main process before launch */ }
+}
+
+const licenseForm = document.getElementById('license-form');
+licenseForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  const keyInput = document.getElementById('license-key');
+  const nickInput = document.getElementById('license-profile-input');
+  const submit = document.getElementById('license-submit');
+  submit.disabled = true;
+  submit.textContent = 'Проверяем ключ…';
+  try {
+    if (!window.luna?.auth) throw new Error('Активация доступна в установленном лаунчере.');
+    const result = await window.luna.auth.activate({ key: keyInput.value.trim(), profileName: nickInput.value.trim() });
+    applyLicenseProfile(result.profile);
+    keyInput.value = '';
+    showLicenseStatus(`Готово — профиль ${result.profile.name} создан и привязан к этому устройству.`);
+  } catch (error) {
+    showLicenseStatus(error.message || 'Не удалось активировать ключ.', true);
+  } finally {
+    submit.disabled = false;
+    submit.innerHTML = 'Активировать <span>→</span>';
+  }
+});
+refreshLicenseStatus();
+window.luna?.getVersion?.().then(version => {
+  document.getElementById('launcher-version').textContent = `v${version}`;
+}).catch(() => {});
+
+const updateTitle = document.getElementById('update-title');
+const updateDetail = document.getElementById('update-detail');
+const updateInstall = document.getElementById('update-install-button');
+const updateCheck = document.getElementById('update-check-button');
+function renderUpdateStatus(payload = {}) {
+  const state = payload.state;
+  const panel = document.getElementById('update-panel');
+  panel.dataset.state = state || '';
+  if (state === 'checking') { updateTitle.textContent = 'Проверяем новую версию…'; updateDetail.textContent = 'Связываемся с сервером обновлений.'; }
+  else if (state === 'available') { updateTitle.textContent = `Доступна версия ${payload.version}`; updateDetail.textContent = 'Загрузка началась автоматически. Лаунчер останется доступен.'; }
+  else if (state === 'downloading') { updateTitle.textContent = `Скачиваем обновление · ${payload.percent}%`; updateDetail.textContent = 'После загрузки предложим перезапустить лаунчер.'; }
+  else if (state === 'ready') { updateTitle.textContent = `Версия ${payload.version} готова`; updateDetail.textContent = 'Обновление скачано. Перезапустите лаунчер для установки.'; updateInstall.hidden = false; }
+  else if (state === 'current') { updateTitle.textContent = `Актуальная версия · ${payload.version}`; updateDetail.textContent = 'Автопроверка обновлений включена.'; }
+  else if (state === 'error') { updateTitle.textContent = 'Не удалось проверить обновления'; updateDetail.textContent = payload.message || 'Проверьте подключение и попробуйте снова.'; }
+  else if (state === 'development') { updateTitle.textContent = 'Обновление недоступно в режиме разработки'; updateDetail.textContent = 'Автообновление работает в установленной версии лаунчера.'; }
+  else if (state === 'unavailable') { updateTitle.textContent = 'Сервер обновлений не настроен'; updateDetail.textContent = 'Владелец должен опубликовать релиз с файлами обновления.'; }
+}
+if (window.luna?.updates) {
+  window.luna.updates.onStatus(renderUpdateStatus);
+  updateCheck.addEventListener('click', async () => {
+    updateCheck.disabled = true;
+    try { const result = await window.luna.updates.check(); if (result?.state === 'development' || result?.state === 'unavailable') renderUpdateStatus(result); }
+    catch (error) { renderUpdateStatus({ state: 'error', message: error.message }); }
+    finally { updateCheck.disabled = false; }
+  });
+  updateInstall.addEventListener('click', () => window.luna.updates.install());
+} else {
+  renderUpdateStatus({ state: 'development' });
+}
 function updateNickUI(nick) {
   document.getElementById('home-nick').textContent = nick;
   document.getElementById('profile-preview').textContent = nick;

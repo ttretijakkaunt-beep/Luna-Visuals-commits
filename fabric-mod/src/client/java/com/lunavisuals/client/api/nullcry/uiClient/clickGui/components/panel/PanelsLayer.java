@@ -1,19 +1,36 @@
 package com.lunavisuals.client.api.nullcry.uiClient.clickGui.components.panel;
 
+import com.lunavisuals.client.LunaVisuals;
+import com.lunavisuals.client.api.nullcry.ClientApi;
 import com.lunavisuals.client.api.nullcry.MouseClick;
 import com.lunavisuals.client.api.nullcry.modules.ModuleCategory;
+import com.lunavisuals.client.api.nullcry.render.ColorUtils;
+import com.lunavisuals.client.api.nullcry.render.CursorsUtil;
+import com.lunavisuals.client.api.nullcry.render.core.builders.Builder;
+import com.lunavisuals.client.api.nullcry.render.core.builders.states.QuadColorState;
+import com.lunavisuals.client.api.nullcry.render.core.builders.states.QuadRadiusState;
+import com.lunavisuals.client.api.nullcry.render.core.builders.states.SizeState;
 import com.lunavisuals.client.api.nullcry.uiClient.clickGui.api.component.Component;
-import com.lunavisuals.client.api.nullcry.uiClient.clickGui.components.search.SearchRanker;
+import com.lunavisuals.client.modules.core.render.Interface;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.util.math.MathHelper;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicReference;
 
-public class PanelsLayer extends Component {
-    List<Component> componentsList = new ArrayList<>();
+/** Sidebar-driven ClickGUI module browser. */
+public class PanelsLayer extends Component implements ClientApi {
+    private static final float RAIL_WIDTH = 84f;
+    private static final float RAIL_GAP = 8f;
+    private static final float TAB_HEIGHT = 27f;
+    private static final float TAB_GAP = 3f;
+    private static final List<ModuleCategory> CATEGORIES = List.of(
+            ModuleCategory.Combat, ModuleCategory.Render, ModuleCategory.Player, ModuleCategory.Misc
+    );
+
+    private final List<Component> componentsList = new ArrayList<>();
+    private ModuleCategory selectedCategory = ModuleCategory.Combat;
+    private String currentFilter = "";
     private float revealProgress = 1f;
 
     public void setRevealProgress(float revealProgress) {
@@ -22,137 +39,132 @@ public class PanelsLayer extends Component {
 
     @Override
     public void init() {
+        rebuildPanel();
+    }
+
+    private void rebuildPanel() {
         componentsList.clear();
-        Arrays.stream(ModuleCategory.values())
-                .filter(category -> category != ModuleCategory.Movement)
-                .map(PanelComponent::new)
-                .forEach(componentsList::add);
+        PanelComponent panel = new PanelComponent(selectedCategory);
+        panel.updateFilter(currentFilter);
+        panel.revealProgress(revealProgress);
+        componentsList.add(panel);
     }
 
     @Override
     public PanelsLayer render(DrawContext context, int mouseX, int mouseY, float delta) {
-        AtomicReference<Float> offset = new AtomicReference<>(0f);
-        int count = componentsList.size();
-        float pivot = count <= 1 ? 0f : (count - 1) / 2f;
-        float step = 0.12f;
+        var matrix = com.lunavisuals.client.api.compat.GuiMatrixCompat.toMatrix4(context);
+        float x = getX();
+        float y = getY();
+        float railHeight = Math.min(getHeight(), 168f);
 
-        float panelWidth = 250f / 2f + 20f;
-        float spacing = 8f;
-        float totalWidth = count * panelWidth + Math.max(0, count - 1) * spacing;
-        float startX = getX() + (getWidth() - totalWidth) / 2f;
-
-        for (int i = 0; i < componentsList.size(); i++) {
-            Component component = componentsList.get(i);
-            float baseX = startX + offset.get();
-            float width = panelWidth;
-            float height = component instanceof PanelComponent panel
-                    ? panel.preferredHeight(getHeight())
-                    : getHeight();
-            float baseY = getY() + (getHeight() - height) / 2f;
-
-            float distance = Math.abs(i - pivot);
-            float delay = distance * step;
-            float duration = Math.max(0.0001f, 1f - delay);
-            float localProgress = MathHelper.clamp(revealProgress <= delay ? 0f : (revealProgress - delay) / duration, 0f, 1f);
-
-            float easedProgress = easeOutCubic(localProgress);
-            float translateY = (1f - easedProgress) * 12f;
-            float scale = MathHelper.lerp(easedProgress, 0.9f, 1f);
-            float centerX = baseX + width / 2f;
-            float centerY = baseY + height / 2f;
-
-            context.getMatrices().pushMatrix();
-            context.getMatrices().translate(0f, translateY);
-            context.getMatrices().pushMatrix();
-            context.getMatrices().translate(centerX, centerY);
-            context.getMatrices().scale(scale, scale);
-            context.getMatrices().translate(-centerX, -centerY);
-            try {
-                if (component instanceof PanelComponent panelComponent) {
-                    panelComponent.revealProgress(easedProgress);
+        // Compact Luna-styled navigation rail.
+        com.lunavisuals.client.api.nullcry.uiClient.draggables.HelperElements.rectGui(
+                context, x, y + (getHeight() - railHeight) / 2f, RAIL_WIDTH, railHeight, revealProgress);
+        float tabY = y + (getHeight() - railHeight) / 2f + 10f;
+        for (ModuleCategory category : CATEGORIES) {
+            boolean selected = category == selectedCategory;
+            boolean hovered = MouseClick.isClick(mouseX, mouseY, x + 6f, tabY, RAIL_WIDTH - 12f, TAB_HEIGHT);
+            if (hovered) CursorsUtil.setCursor(CursorsUtil.HAND);
+            if (selected || hovered) {
+                int accent = ColorUtils.setAlpha(Interface.INSTANCE.getMainColor(), (int) ((selected ? 48 : 22) * revealProgress));
+                Builder.RECTANGLE_BUILDER.size(new SizeState(RAIL_WIDTH - 12f, TAB_HEIGHT))
+                        .color(new QuadColorState(accent)).radius(new QuadRadiusState(4f)).build()
+                        .render(matrix, x + 6f, tabY);
+                if (selected) {
+                    int bright = ColorUtils.setAlpha(Interface.INSTANCE.getMainColor(), (int) (220 * revealProgress));
+                    Builder.RECTANGLE_BUILDER.size(new SizeState(1.3f, 14f))
+                            .color(new QuadColorState(bright)).radius(new QuadRadiusState(1f)).build()
+                            .render(matrix, x + 6f, tabY + 6.5f);
                 }
-
-                component.position(baseX, baseY)
-                        .size(width, height)
-                        .render(context, mouseX, mouseY, delta);
-            } finally {
-                context.getMatrices().popMatrix();
-                context.getMatrices().popMatrix();
             }
 
-            offset.set(offset.get() + width + spacing);
+            String icon = String.valueOf(category.getIcon());
+            float iconSize = 9f;
+            int color = ColorUtils.setAlpha(selected ? Interface.INSTANCE.getMainColor() : 0xFFB7BECE, (int) (255 * revealProgress));
+            Builder.TEXT_BUILDER.size(iconSize).font(Builder.OTHER_ICONS.get()).color(color).text(icon).build()
+                    .render(matrix, x + 14f, tabY + 8f);
+            Builder.TEXT_BUILDER.size(8f).font(Builder.INTER.get()).color(ColorUtils.setAlpha(selected ? 0xFFF4F0FF : 0xFFB9C0D0, (int) (255 * revealProgress)))
+                    .text(category.name()).build().render(matrix, x + 31f, tabY + 9f);
+
+            int count = (int) LunaVisuals.getInstance().getModuleManager().getModules().stream().filter(module -> module.getModuleCategory() == category).count();
+            String countText = Integer.toString(count);
+            float countWidth = Builder.INTER.get().getWidth(countText, 6.5f);
+            Builder.TEXT_BUILDER.size(6.5f).font(Builder.INTER.get()).color(ColorUtils.setAlpha(0xFF8790A6, (int) (190 * revealProgress)))
+                    .text(countText).build().render(matrix, x + RAIL_WIDTH - 15f - countWidth, tabY + 10f);
+
+            tabY += TAB_HEIGHT + TAB_GAP;
         }
 
-        return null;
+        if (componentsList.isEmpty()) return this;
+        PanelComponent panel = (PanelComponent) componentsList.get(0);
+        float panelX = x + RAIL_WIDTH + RAIL_GAP;
+        float panelWidth = Math.max(90f, getWidth() - RAIL_WIDTH - RAIL_GAP);
+        float panelHeight = panel.preferredHeight(getHeight());
+        float panelY = y + (getHeight() - panelHeight) / 2f;
+        panel.position(panelX, panelY).size(panelWidth, panelHeight)
+                .revealProgress(revealProgress).render(context, mouseX, mouseY, delta);
+
+        if (!currentFilter.isBlank() && !panel.hasModules()) {
+            Builder.TEXT_BUILDER.size(8f).font(Builder.INTER.get()).color(ColorUtils.setAlpha(0xFF9AA4B9, (int) (200 * revealProgress)))
+                    .text("В этой категории ничего не найдено").build()
+                    .render(matrix, panelX + 18f, panelY + 42f);
+        }
+        return this;
     }
 
     public void updateFilter(String searchText) {
-        boolean searching = !SearchRanker.normalize(searchText).isEmpty();
-
-        componentsList.clear();
-        Arrays.stream(ModuleCategory.values())
-                .filter(category -> category != ModuleCategory.Movement)
-                .map(category -> {
-                    PanelComponent panel = new PanelComponent(category);
-                    panel.updateFilter(searchText);
-                    return panel;
-                })
-                // При активном поиске пустые категории не занимают место — выдача остаётся плотной.
-                .filter(panel -> !searching || panel.hasModules())
-                .forEach(componentsList::add);
+        currentFilter = searchText == null ? "" : searchText;
+        PanelComponent panel = componentsList.isEmpty() ? null : (PanelComponent) componentsList.get(0);
+        if (panel == null) rebuildPanel();
+        else panel.updateFilter(currentFilter);
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        int count = componentsList.size();
-        float panelWidth = 250f / 2f + 20f;
-        float spacing = 8f;
-        float totalWidth = count * panelWidth + Math.max(0, count - 1) * spacing;
-        float overflow = Math.max(0f, (totalWidth - getWidth()) / 2f);
-
-        float scissorX = getX() - 20f - overflow;
-        float scissorY = getY();
-        float scissorWidth = getWidth() + 40f + overflow * 2f;
-        float scissorHeight = getHeight() - 4f;
-
-        if (MouseClick.isClick(mouseX, mouseY, scissorX, scissorY, scissorWidth, scissorHeight)) {
-            componentsList.forEach(e -> e.mouseClicked(mouseX, mouseY, button));
+        float railY = getY() + (getHeight() - Math.min(getHeight(), 168f)) / 2f + 10f;
+        for (ModuleCategory category : CATEGORIES) {
+            if (MouseClick.isClick(mouseX, mouseY, getX() + 6f, railY, RAIL_WIDTH - 12f, TAB_HEIGHT)) {
+                if (selectedCategory != category) {
+                    selectedCategory = category;
+                    rebuildPanel();
+                }
+                return true;
+            }
+            railY += TAB_HEIGHT + TAB_GAP;
         }
-
+        for (Component component : componentsList) {
+            if (component.mouseClicked(mouseX, mouseY, button)) return true;
+        }
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        componentsList.forEach(e -> e.mouseReleased(mouseX, mouseY, button));
+        componentsList.forEach(component -> component.mouseReleased(mouseX, mouseY, button));
         return super.mouseReleased(mouseX, mouseY, button);
     }
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
-        componentsList.forEach(e -> e.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount));
+        componentsList.forEach(component -> component.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount));
         return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
     }
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        componentsList.forEach(e -> e.keyPressed(keyCode, scanCode, modifiers));
+        componentsList.forEach(component -> component.keyPressed(keyCode, scanCode, modifiers));
         return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     @Override
     public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
-        componentsList.forEach(e -> e.keyReleased(keyCode, scanCode, modifiers));
+        componentsList.forEach(component -> component.keyReleased(keyCode, scanCode, modifiers));
         return super.keyReleased(keyCode, scanCode, modifiers);
     }
 
     @Override
     public boolean charTyped(char chr, int modifiers) {
-        componentsList.forEach(e -> e.charTyped(chr, modifiers));
+        componentsList.forEach(component -> component.charTyped(chr, modifiers));
         return super.charTyped(chr, modifiers);
-    }
-
-    private float easeOutCubic(float x) {
-        return 1f - (float) Math.pow(1f - x, 3);
     }
 }
