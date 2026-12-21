@@ -92,6 +92,17 @@ public class PanelComponent extends Component {
         }
     }
 
+    public float preferredHeight(float maxHeight) {
+        if (collapsed) return Math.min(maxHeight, COLLAPSED_HEADER_HEIGHT);
+
+        float contentHeight = PADDING_TOP;
+        for (ModuleComponent module : componentsList) {
+            contentHeight += module.getFullHeight() + ROW_GAP;
+        }
+        float desired = EXPANDED_HEADER_HEIGHT + contentHeight + 3f;
+        return Math.min(maxHeight, Math.max(EXPANDED_HEADER_HEIGHT + 8f, desired));
+    }
+
     public PanelComponent revealProgress(float progress) {
         this.revealProgress = MathHelper.clamp(progress, 0f, 1f);
         return this;

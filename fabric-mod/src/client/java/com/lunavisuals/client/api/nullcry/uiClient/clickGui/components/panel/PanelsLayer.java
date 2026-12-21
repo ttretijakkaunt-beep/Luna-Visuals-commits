@@ -23,7 +23,10 @@ public class PanelsLayer extends Component {
     @Override
     public void init() {
         componentsList.clear();
-        Arrays.stream(ModuleCategory.values()).map(PanelComponent::new).forEach(componentsList::add);
+        Arrays.stream(ModuleCategory.values())
+                .filter(category -> category != ModuleCategory.Movement)
+                .map(PanelComponent::new)
+                .forEach(componentsList::add);
     }
 
     @Override
@@ -41,9 +44,11 @@ public class PanelsLayer extends Component {
         for (int i = 0; i < componentsList.size(); i++) {
             Component component = componentsList.get(i);
             float baseX = startX + offset.get();
-            float baseY = getY();
             float width = panelWidth;
-            float height = getHeight();
+            float height = component instanceof PanelComponent panel
+                    ? panel.preferredHeight(getHeight())
+                    : getHeight();
+            float baseY = getY() + (getHeight() - height) / 2f;
 
             float distance = Math.abs(i - pivot);
             float delay = distance * step;
@@ -86,6 +91,7 @@ public class PanelsLayer extends Component {
 
         componentsList.clear();
         Arrays.stream(ModuleCategory.values())
+                .filter(category -> category != ModuleCategory.Movement)
                 .map(category -> {
                     PanelComponent panel = new PanelComponent(category);
                     panel.updateFilter(searchText);

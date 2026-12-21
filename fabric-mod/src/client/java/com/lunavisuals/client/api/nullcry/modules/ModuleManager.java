@@ -24,9 +24,6 @@ public final class ModuleManager extends CopyOnWriteArrayList<Module> implements
                 new NoFriendDamage(),
                 new HitSound(),
 
-                // Movement
-                new ElytraGlide(),
-
                 // Player
                 new ItemScroller(),
                 new TapeMouse(),
