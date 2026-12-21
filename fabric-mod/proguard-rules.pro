@@ -11,12 +11,33 @@
 -keep class !com.lunavisuals.** { *; }
 -repackageclasses x
 
-# Fabric metadata names the initializer and the Mixin config lists Mixin classes.
-# Those identifiers are loader contracts; all other implementation classes are eligible.
--keep class com.lunavisuals.client.LunaVisuals { *; }
--keep class com.lunavisuals.client.api.injection.** { *; }
+# Loader contracts need stable class names, not frozen implementations.
+-keepnames class com.lunavisuals.client.LunaVisuals
+-keepclassmembers class com.lunavisuals.client.LunaVisuals {
+    public <init>();
+    public void onInitialize();
+}
+-keepnames class com.lunavisuals.client.api.injection.**
 
-# Preserve only JSON-reflected data fields; their data names are part of saved model files.
+# Mixin callback/target member names are runtime selectors; helper members remain obfuscatable.
+-keepclassmembers class com.lunavisuals.client.api.injection.** {
+    @org.spongepowered.asm.mixin.Shadow <fields>;
+    @org.spongepowered.asm.mixin.Shadow <methods>;
+    @org.spongepowered.asm.mixin.Overwrite <methods>;
+    @org.spongepowered.asm.mixin.injection.Inject <methods>;
+    @org.spongepowered.asm.mixin.injection.Redirect <methods>;
+    @org.spongepowered.asm.mixin.injection.ModifyArg <methods>;
+    @org.spongepowered.asm.mixin.injection.ModifyArgs <methods>;
+    @org.spongepowered.asm.mixin.injection.ModifyVariable <methods>;
+    @org.spongepowered.asm.mixin.injection.ModifyConstant <methods>;
+    @com.llamalad7.mixinextras.injector.ModifyExpressionValue <methods>;
+    @com.llamalad7.mixinextras.injector.ModifyReturnValue <methods>;
+    @com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation <methods>;
+    @org.spongepowered.asm.mixin.gen.Accessor <methods>;
+    @org.spongepowered.asm.mixin.gen.Invoker <methods>;
+}
+
+# Preserve JSON-reflected data fields; helper methods and class names stay eligible for obfuscation.
 -keepclassmembers class com.lunavisuals.client.modules.core.combat.killaura.rotation.neuro.** {
     <fields>;
 }
