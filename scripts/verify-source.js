@@ -195,6 +195,8 @@ for (const file of jsonFiles) {
     [/^docs\/UPDATES\.md$/, /Luna-Visuals-Client-Setup/],
     // README's rebranding section names the previous brand on purpose.
     [/^README\.md$/, /Luna Visuals|LUNA-/],
+    // This verifier itself defines the legacy-token patterns and allowlist.
+    [/^scripts\/verify-source\.js$/, /./],
     // Historical porting record.
     [/^fabric-mod\/PORTING_STATUS\.md$/, /./],
   ];
