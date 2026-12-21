@@ -31,20 +31,32 @@ const tracked = execSync('git ls-files', { cwd: root, encoding: 'utf8' })
   .split('\n').filter(Boolean);
 
 function isTextFile(relative) {
-  const absolute = path.join(root, relative);
-  if (!fs.existsSync(absolute) || fs.statSync(absolute).isDirectory()) return false;
-  const fd = fs.openSync(absolute, 'r');
   try {
-    const buffer = Buffer.alloc(4096);
-    const bytes = fs.readSync(fd, buffer, 0, 4096, 0);
-    if (buffer.subarray(0, bytes).includes(0)) return false;
-  } finally {
-    fs.closeSync(fd);
+    const absolute = path.join(root, relative);
+    if (!fs.existsSync(absolute) || fs.statSync(absolute).isDirectory()) return false;
+    const fd = fs.openSync(absolute, 'r');
+    try {
+      const buffer = Buffer.alloc(4096);
+      const bytes = fs.readSync(fd, buffer, 0, 4096, 0);
+      if (buffer.subarray(0, bytes).includes(0)) return false;
+    } finally {
+      fs.closeSync(fd);
+    }
+    return true;
+  } catch (error) {
+    failures.push(`File probe: ${relative}: ${error.message}`);
+    return false;
   }
-  return true;
 }
 
 const textFiles = tracked.filter(isTextFile);
+function progress(message) {
+  if (process.env.GITHUB_ACTIONS) {
+    console.log(`::notice title=verify-source::${String(message).replace(/%/g, '%25').replace(/\n/g, '%0A')}`);
+  }
+  console.log(`— ${message}`);
+}
+progress(`inventory: ${tracked.length} tracked files, ${textFiles.length} text files`);
 const jsFiles = textFiles.filter(f => f.endsWith('.js'));
 const jsonFiles = textFiles.filter(f => f.endsWith('.json'));
 const javaFiles = textFiles.filter(f => f.endsWith('.java'));
@@ -103,6 +115,8 @@ for (const file of jsonFiles) {
     notes.push(`Java files parsed: ${javaFiles.length}`);
   }
 
+  progress(`syntax: ${jsFiles.length} JS, ${jsonFiles.length} JSON, ${yamlFiles.length} YAML checked`);
+
   // ---------------------------------------------------------------------------
   // 1d. Runtime unit tests: legacy data migration + module load smoke test.
   // ---------------------------------------------------------------------------
@@ -147,6 +161,7 @@ for (const file of jsonFiles) {
     }
   }
   notes.push('Runtime tests: migration (2 cases) + module load smoke');
+  progress('runtime: migration unit tests + module load smoke passed');
 
   // ---------------------------------------------------------------------------
   // 2. Branding audit with compatibility allowlist.
@@ -204,6 +219,7 @@ for (const file of jsonFiles) {
   }
   for (const violation of violations) fail(`Legacy branding: ${violation}`);
   notes.push(`Branding audit: ${textFiles.length} text files, ${violations.length} violations`);
+  progress(`branding audit: ${violations.length} violations`);
 
   // ---------------------------------------------------------------------------
   // 3. Contract cross-checks.
@@ -263,16 +279,28 @@ for (const file of jsonFiles) {
   check(read('.github/workflows/build.yml').includes('Angel-Visuals-Client-Setup-'), 'workflow installer pattern mismatch');
 
   // ---------------------------------------------------------------------------
-  // Report.
+  // Report (also emits GitHub Actions annotations so CI failures are readable
+  // without downloading raw job logs).
   // ---------------------------------------------------------------------------
+  const annotation = (level, title, message) => {
+    const safe = String(message).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+    console.log(`::${level} title=${title}::${safe}`);
+  };
   for (const note of notes) console.log(`• ${note}`);
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+      `### verify-source\n\n${failures.length ? failures.map(f => `- ❌ ${f}`).join('\n') : '- ✅ all checks passed'}\n\n${notes.map(n => `- ${n}`).join('\n')}\n`);
+  }
   if (failures.length) {
     console.error(`\nverify-source: ${failures.length} failure(s):`);
     for (const failure of failures) console.error(`  ✗ ${failure}`);
+    for (const failure of failures.slice(0, 20)) annotation('error', 'verify-source', failure);
     process.exit(1);
   }
   console.log(`verify-source: OK (${jsFiles.length} JS, ${javaFiles.length} Java, ${jsonFiles.length} JSON, ${yamlFiles.length} YAML files checked)`);
 })().catch(error => {
   console.error('verify-source crashed:', error);
+  const message = (error && error.stack) || String(error);
+  console.log(`::error title=verify-source crashed::${String(message).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A')}`);
   process.exit(1);
 });
