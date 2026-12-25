@@ -530,12 +530,64 @@ async function launchMinecraft({ app, sender, versionId, account }) {
   if (!jvmArgs.some(arg => arg.startsWith('-Xmx'))) jvmArgs.push('-Xmx2G');
   jvmArgs.push(meta.mainClass);
   const args = [...jvmArgs, ...gameArgs];
-  emit(sender, { stage: 'launch', message: 'Запускаем Minecraft…' });
-  const child = spawn(java, args, { cwd: gameDir, detached: true, windowsHide: false, stdio: 'ignore' });
-  child.once('error', error => emit(sender, { stage: 'error', message: `Не удалось запустить Java: ${error.message}` }));
-  child.once('spawn', () => emit(sender, { stage: 'started', message: `Minecraft ${versionId} запущен.` }));
-  child.unref();
-  return { ok: true, pid: child.pid, version: versionId };
+  emit(sender, { stage: 'launch', message: 'Запускаем Minecraft и проверяем процесс Java…' });
+  const logDir = path.join(gameDir, 'logs');
+  await fs.promises.mkdir(logDir, { recursive: true });
+  const stdoutPath = path.join(logDir, 'angel-launcher-stdout.log');
+  const stderrPath = path.join(logDir, 'angel-launcher-stderr.log');
+  const stdoutFd = fs.openSync(stdoutPath, 'w');
+  const stderrFd = fs.openSync(stderrPath, 'w');
+  const javaExecutable = process.platform === 'win32' && path.basename(java).toLowerCase() === 'javaw.exe'
+    ? path.join(path.dirname(java), 'java.exe') : java;
+  let descriptorsClosed = false;
+  const closeLogDescriptors = () => {
+    if (descriptorsClosed) return;
+    descriptorsClosed = true;
+    try { fs.closeSync(stdoutFd); } catch {}
+    try { fs.closeSync(stderrFd); } catch {}
+  };
+  const child = spawn(javaExecutable, args, {
+    cwd: gameDir,
+    detached: true,
+    windowsHide: true,
+    stdio: ['ignore', stdoutFd, stderrFd]
+  });
+  return await new Promise((resolve, reject) => {
+    let spawnError = null;
+    child.once('error', error => {
+      spawnError = error;
+      closeLogDescriptors();
+      emit(sender, { stage: 'error', message: `Не удалось запустить Java: ${error.message}` });
+      reject(new Error(`Не удалось запустить Java: ${error.message}`));
+    });
+    child.once('spawn', () => {
+      closeLogDescriptors();
+      child.unref();
+      emit(sender, { stage: 'launch', message: 'Java стартовала; проверяем, что Minecraft не завершился сразу…' });
+      const startupTimer = setTimeout(() => {
+        if (child.exitCode === null && child.signalCode === null) {
+          emit(sender, {
+            stage: 'started',
+            message: `Процесс Minecraft работает. Если окно не появилось, проверь logs/angel-launcher-stderr.log.`
+          });
+        }
+      }, 12000);
+      startupTimer.unref?.();
+      resolve({ ok: true, pid: child.pid, version: versionId });
+    });
+    child.once('close', async (code, signal) => {
+      closeLogDescriptors();
+      if (spawnError) return;
+      if (code === 0) {
+        emit(sender, { stage: 'exited', message: 'Minecraft завершился без ошибки.' });
+        return;
+      }
+      let details = '';
+      try { details = (await fs.promises.readFile(stderrPath, 'utf8')).trim().slice(-900); } catch {}
+      const suffix = details ? ` Вывод Java: ${details}` : ` Подробный лог: ${stderrPath}`;
+      emit(sender, { stage: 'error', message: `Minecraft завершился${code == null ? ` (сигнал ${signal || 'неизвестен'})` : ` с кодом ${code}`}.${suffix}` });
+    });
+  });
 }
 
 module.exports = { launchMinecraft, findJava };

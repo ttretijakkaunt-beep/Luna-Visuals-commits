@@ -190,7 +190,7 @@ window.angel?.onGameProgress(payload => {
   document.getElementById('home-download-status').textContent = payload.stage === 'error'
     ? (payload.message || 'Не удалось запустить игру. Проверь launcher.log.')
     : payload.message;
-  if (payload.stage === 'started' || payload.stage === 'error') restorePlayButton();
+  if (payload.stage === 'started' || payload.stage === 'error' || payload.stage === 'exited') restorePlayButton();
 });
 playButton.addEventListener('click', async () => {
   playButton.disabled = true;
