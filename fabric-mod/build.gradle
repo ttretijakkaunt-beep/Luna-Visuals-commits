@@ -99,7 +99,8 @@ tasks.register('obfuscateRemappedJar', proguard.gradle.ProGuardTask) {
     // ProGuard needs the JDK type hierarchy when rebuilding stack-map frames.
     // Without java.base, caught Throwable values can be emitted as Object,
     // producing VerifyError on current Java runtimes.
-    fileTree("${System.getProperty('java.home')}/jmods") {
+    def targetJdkHome = System.getenv('JAVA_HOME_21_X64') ?: System.getProperty('java.home')
+    fileTree("${targetJdkHome}/jmods") {
         include '*.jmod'
     }.files.each { jmod ->
         libraryjars("${jmod}(!**.jar;!module-info.class)")
