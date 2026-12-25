@@ -11,11 +11,9 @@
 -repackageclasses x
 
 # Loader contracts need stable class names, not frozen implementations.
--keepnames class com.angelvisuals.client.AngelVisuals
--keepclassmembers class com.angelvisuals.client.AngelVisuals {
-    public <init>();
-    public void onInitialize();
-}
+# Keep the Fabric entrypoint bytecode intact: ProGuard can otherwise emit invalid
+# exception-handler frames for its constructor/init bootstrap path.
+-keep class com.angelvisuals.client.AngelVisuals { *; }
 -keepnames class com.angelvisuals.client.api.injection.**
 
 # Mixin callback/target member names are runtime selectors; helper members remain obfuscatable.
