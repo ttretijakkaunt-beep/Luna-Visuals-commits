@@ -103,7 +103,7 @@ tasks.register('obfuscateRemappedJar', proguard.gradle.ProGuardTask) {
     fileTree("${targetJdkHome}/jmods") {
         include '*.jmod'
     }.files.each { jmod ->
-        libraryjars("${jmod}(!**.jar;!module-info.class)")
+        libraryjars(jmod)
     }
     configuration(file('proguard-rules.pro'))
 }
