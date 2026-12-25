@@ -2,7 +2,6 @@
 -keepattributes *
 -dontshrink
 -dontoptimize
--dontpreverify
 -dontwarn
 -ignorewarnings
 -allowaccessmodification
