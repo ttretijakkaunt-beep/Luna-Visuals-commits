@@ -153,6 +153,54 @@ async function findJava(gameDir, majorVersion) {
 }
 function emit(sender, payload) { if (sender && !sender.isDestroyed()) sender.send('game:progress', payload); }
 
+// Remove only artifacts positively identified as the old client profile. Never touch worlds,
+// screenshots, user configs, unrelated mods, or arbitrary folders from the game directory.
+async function removeObsoleteClientFiles(gameDir, sender) {
+  let removed = 0;
+  const modsDir = path.join(gameDir, 'mods');
+  try {
+    for (const entry of await fs.promises.readdir(modsDir, { withFileTypes: true })) {
+      if (!entry.isFile() || !/\\.jar$/i.test(entry.name)) continue;
+      const file = path.join(modsDir, entry.name);
+      let oldClientJar = /^luna[-_]visuals[-_]fabric(?:[-_].*)?\\.jar$/i.test(entry.name);
+      if (!oldClientJar) {
+        try {
+          const metadataEntry = new AdmZip(file).getEntry('fabric.mod.json');
+          if (metadataEntry) oldClientJar = JSON.parse(metadataEntry.getData().toString('utf8')).id === 'luna_visuals';
+        } catch {}
+      }
+      if (oldClientJar) {
+        await fs.promises.rm(file, { force: true });
+        removed++;
+      }
+    }
+  } catch (error) { if (error.code !== 'ENOENT') throw error; }
+
+  const versionsDir = path.join(gameDir, 'versions');
+  try {
+    for (const entry of await fs.promises.readdir(versionsDir, { withFileTypes: true })) {
+      if (!entry.isDirectory() || !/^luna-visuals-\\d+\\.\\d+(?:[.\\w-]*)$/i.test(entry.name)) continue;
+      const profileDir = path.join(versionsDir, entry.name);
+      const profileFile = path.join(profileDir, `${entry.name}.json`);
+      let isLegacyClientProfile = false;
+      try {
+        const profile = JSON.parse(await fs.promises.readFile(profileFile, 'utf8'));
+        isLegacyClientProfile = profile.id === entry.name
+          && typeof profile.inheritsFrom === 'string'
+          && Array.isArray(profile.libraries)
+          && profile.libraries.some(lib => String(lib.name || '').startsWith('net.fabricmc:fabric-loader:'));
+      } catch {}
+      if (!isLegacyClientProfile) continue;
+      await fs.promises.rm(profileDir, { recursive: true, force: true });
+      await fs.promises.rm(path.join(versionsDir, `${entry.name}-natives`), { recursive: true, force: true });
+      removed++;
+    }
+  } catch (error) { if (error.code !== 'ENOENT') throw error; }
+
+  if (removed) emit(sender, { stage: 'cleanup', message: `Удалены устаревшие файлы старого Luna-клиента: ${removed}.` });
+  return removed;
+}
+
 function readAngelModInfo(file) {
   const archive = new AdmZip(file);
   const entry = archive.getEntry('fabric.mod.json');
@@ -320,8 +368,9 @@ async function launchMinecraft({ app, sender, versionId, account }) {
   account.auth ||= {};
   account.auth.minecraftAccessToken = account.auth.minecraftAccessToken || '0';
   account.auth.userType = 'legacy';
-  const manifest = await getJson(MANIFEST_URL);
   const gameDir = path.join(app.getPath('userData'), 'Angel Visuals Client', '.minecraft');
+  await removeObsoleteClientFiles(gameDir, sender);
+  const manifest = await getJson(MANIFEST_URL);
   if (versionId === ANGEL_PROFILE_ID) versionId = await prepareAngelVisuals(gameDir, sender);
   let profile = null;
   if (typeof versionId === 'string' && /^(?!\.{1,2}$)[A-Za-z0-9][A-Za-z0-9._+-]{0,99}$/.test(versionId)) {

@@ -188,7 +188,7 @@ const restorePlayButton = () => {
 };
 window.angel?.onGameProgress(payload => {
   document.getElementById('home-download-status').textContent = payload.stage === 'error'
-    ? 'Не удалось запустить игру. Попробуйте ещё раз.'
+    ? (payload.message || 'Не удалось запустить игру. Проверь launcher.log.')
     : payload.message;
   if (payload.stage === 'started' || payload.stage === 'error') restorePlayButton();
 });
@@ -202,7 +202,7 @@ playButton.addEventListener('click', async () => {
     document.getElementById('home-download-status').textContent = `Minecraft ${result.version} запускается`;
     restorePlayButton();
   } catch (error) {
-    document.getElementById('home-download-status').textContent = 'Не удалось запустить игру. Попробуйте ещё раз.';
+    document.getElementById('home-download-status').textContent = error?.message || 'Не удалось запустить игру. Проверь launcher.log.';
     restorePlayButton();
   }
 });
