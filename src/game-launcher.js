@@ -5,9 +5,9 @@ const { spawn, execFile } = require('node:child_process');
 const { promisify } = require('node:util');
 const packageInfo = require('../package.json');
 const AdmZip = require('adm-zip');
-const LUNA_MOD_VERSION = packageInfo.fabricModVersion;
-const LUNA_MOD_MC_VERSION = '1.21.11';
-const LUNA_PROFILE_ID = 'luna-visuals-1.21.11';
+const ANGEL_MOD_VERSION = packageInfo.fabricModVersion;
+const ANGEL_MOD_MC_VERSION = '1.21.11';
+const ANGEL_PROFILE_ID = 'angel-visuals-1.21.11';
 const FABRIC_API_VERSION = packageInfo.fabricApiVersion;
 const execFileAsync = promisify(execFile);
 
@@ -19,7 +19,7 @@ const safeJoin = (root, relative) => {
 };
 function getJson(url) {
   return new Promise((resolve, reject) => {
-    https.get(url, { headers: { 'User-Agent': 'LunaVisualsClient/0.1' } }, response => {
+    https.get(url, { headers: { 'User-Agent': 'AngelVisualsClient/0.1' } }, response => {
       if (response.statusCode >= 300 && response.statusCode < 400 && response.headers.location) {
         response.resume(); return resolve(getJson(response.headers.location));
       }
@@ -42,7 +42,7 @@ async function download(url, target, expectedSha1) {
   if (fs.existsSync(target) && (!expectedSha1 || await sha1(target) === expectedSha1)) return;
   await fs.promises.rm(target, { force: true });
   await new Promise((resolve, reject) => {
-    const request = https.get(url, { headers: { 'User-Agent': 'LunaVisualsClient/0.1' } }, response => {
+    const request = https.get(url, { headers: { 'User-Agent': 'AngelVisualsClient/0.1' } }, response => {
       if (response.statusCode >= 300 && response.statusCode < 400 && response.headers.location) {
         response.resume(); download(response.headers.location, target, expectedSha1).then(resolve, reject); return;
       }
@@ -153,14 +153,14 @@ async function findJava(gameDir, majorVersion) {
 }
 function emit(sender, payload) { if (sender && !sender.isDestroyed()) sender.send('game:progress', payload); }
 
-function readLunaModInfo(file) {
+function readAngelModInfo(file) {
   const archive = new AdmZip(file);
   const entry = archive.getEntry('fabric.mod.json');
   if (!entry) throw new Error('В JAR отсутствует fabric.mod.json.');
   const metadata = JSON.parse(entry.getData().toString('utf8'));
-  if (metadata.id !== 'luna_visuals') throw new Error('JAR не является модом Luna Visuals.');
-  if (metadata.version !== LUNA_MOD_VERSION) {
-    throw new Error(`Версия мода в JAR (${metadata.version}) не совпадает с ожидаемой (${LUNA_MOD_VERSION}).`);
+  if (metadata.id !== 'angel_visuals') throw new Error('JAR не является модом Angel Visuals.');
+  if (metadata.version !== ANGEL_MOD_VERSION) {
+    throw new Error(`Версия мода в JAR (${metadata.version}) не совпадает с ожидаемой (${ANGEL_MOD_VERSION}).`);
   }
   if (metadata.depends?.minecraft !== '~1.21.11') {
     throw new Error(`Мод в JAR предназначен для Minecraft ${metadata.depends?.minecraft || 'неизвестной версии'}, ожидается 1.21.11.`);
@@ -168,23 +168,23 @@ function readLunaModInfo(file) {
   return metadata;
 }
 
-async function installLunaMod(gameDir) {
-  const fileName = `luna-visuals-fabric-${LUNA_MOD_VERSION}.jar`;
+async function installAngelMod(gameDir) {
+  const fileName = `angel-visuals-fabric-${ANGEL_MOD_VERSION}.jar`;
   const expectedPath = path.join(gameDir, 'mods', fileName);
   const localPath = path.resolve(__dirname, '..', 'fabric-mod', 'build', 'libs', fileName);
-  const stagedPath = path.resolve(__dirname, '..', 'build-assets', 'luna-visuals-fabric.jar');
-  const bundledPath = path.join(process.resourcesPath || '', 'luna-visuals-fabric.jar');
+  const stagedPath = path.resolve(__dirname, '..', 'build-assets', 'angel-visuals-fabric.jar');
+  const bundledPath = path.join(process.resourcesPath || '', 'angel-visuals-fabric.jar');
   await fs.promises.mkdir(path.dirname(expectedPath), { recursive: true });
 
   let localJar = '';
   for (const candidate of [bundledPath, stagedPath, localPath]) {
     if (!candidate || !fs.existsSync(candidate)) continue;
-    try { readLunaModInfo(candidate); localJar = candidate; break; } catch {}
+    try { readAngelModInfo(candidate); localJar = candidate; break; } catch {}
   }
 
   let cachedJarValid = false;
   if (fs.existsSync(expectedPath)) {
-    try { readLunaModInfo(expectedPath); cachedJarValid = true; } catch {}
+    try { readAngelModInfo(expectedPath); cachedJarValid = true; } catch {}
   }
 
   const stagingPath = `${expectedPath}.download`;
@@ -193,13 +193,13 @@ async function installLunaMod(gameDir) {
     if (localJar) {
       await fs.promises.copyFile(localJar, stagingPath);
     } else {
-      throw new Error('В комплекте лаунчера отсутствует встроенный JAR визуалов. Переустанови или обнови Luna Visuals Client.');
+      throw new Error('В комплекте лаунчера отсутствует встроенный JAR визуалов. Переустанови или обнови Angel Visuals Client.');
     }
-    readLunaModInfo(stagingPath);
+    readAngelModInfo(stagingPath);
     await fs.promises.rm(expectedPath, { force: true });
     await fs.promises.rename(stagingPath, expectedPath);
     for (const entry of await fs.promises.readdir(path.dirname(expectedPath), { withFileTypes: true })) {
-      if (entry.isFile() && /^luna-visuals-fabric-.*\.jar$/i.test(entry.name) && entry.name !== fileName) {
+      if (entry.isFile() && /^angel-visuals-fabric-.*\.jar$/i.test(entry.name) && entry.name !== fileName) {
         await fs.promises.rm(path.join(path.dirname(expectedPath), entry.name), { force: true });
       }
     }
@@ -207,7 +207,7 @@ async function installLunaMod(gameDir) {
   } catch (error) {
     await fs.promises.rm(stagingPath, { force: true }).catch(() => {});
     if (cachedJarValid && !localJar) return expectedPath;
-    throw new Error(`Не удалось установить или проверить JAR Luna Visuals: ${error.message}`);
+    throw new Error(`Не удалось установить или проверить JAR Angel Visuals: ${error.message}`);
   }
 }
 
@@ -236,7 +236,7 @@ async function ensureBundledFabricApi(gameDir) {
     if (!fs.existsSync(candidate)) continue;
     try { if (valid(candidate)) { source = candidate; break; } } catch {}
   }
-  if (!source) throw new Error('В комплекте лаунчера отсутствует или повреждён Fabric API. Переустанови или обнови Luna Visuals Client.');
+  if (!source) throw new Error('В комплекте лаунчера отсутствует или повреждён Fabric API. Переустанови или обнови Angel Visuals Client.');
 
   await fs.promises.mkdir(path.dirname(libraryPath), { recursive: true });
   await fs.promises.mkdir(modsDir, { recursive: true });
@@ -259,13 +259,13 @@ async function ensureBundledFabricProfile(gameDir) {
     path.resolve(__dirname, '..', 'build-assets', 'fabric-profile.json')
   ];
   let sourceProfilePath = profileResources.find(file => fs.existsSync(file));
-  if (!sourceProfilePath) throw new Error('В комплекте лаунчера отсутствует профиль Fabric 1.21.11. Переустанови или обнови Luna Visuals Client.');
+  if (!sourceProfilePath) throw new Error('В комплекте лаунчера отсутствует профиль Fabric 1.21.11. Переустанови или обнови Angel Visuals Client.');
 
   const profile = JSON.parse(await fs.promises.readFile(sourceProfilePath, 'utf8'));
   if (!profile.id || !profile.mainClass || !Array.isArray(profile.libraries)) {
-    throw new Error('Встроенный профиль Fabric повреждён. Переустанови Luna Visuals Client.');
+    throw new Error('Встроенный профиль Fabric повреждён. Переустанови Angel Visuals Client.');
   }
-  profile.inheritsFrom = LUNA_MOD_MC_VERSION;
+  profile.inheritsFrom = ANGEL_MOD_MC_VERSION;
   const versionDir = path.join(gameDir, 'versions', profile.id);
   const profilePath = path.join(versionDir, `${profile.id}.json`);
   await fs.promises.mkdir(versionDir, { recursive: true });
@@ -304,14 +304,14 @@ async function ensureBundledFabricProfile(gameDir) {
   return profile.id;
 }
 
-async function prepareLunaVisuals(gameDir, sender) {
-  emit(sender, { stage: 'visuals', message: 'Проверяем встроенный профиль Luna Visuals…' });
+async function prepareAngelVisuals(gameDir, sender) {
+  emit(sender, { stage: 'visuals', message: 'Проверяем встроенный профиль Angel Visuals…' });
   try {
     const profileId = await ensureBundledFabricProfile(gameDir);
-    await installLunaMod(gameDir);
+    await installAngelMod(gameDir);
     return profileId;
   } catch (error) {
-    throw new Error(`Не удалось подготовить Luna Visuals для Minecraft ${LUNA_MOD_MC_VERSION}: ${error.message}`);
+    throw new Error(`Не удалось подготовить Angel Visuals для Minecraft ${ANGEL_MOD_MC_VERSION}: ${error.message}`);
   }
 }
 
@@ -321,8 +321,8 @@ async function launchMinecraft({ app, sender, versionId, account }) {
   account.auth.minecraftAccessToken = account.auth.minecraftAccessToken || '0';
   account.auth.userType = 'legacy';
   const manifest = await getJson(MANIFEST_URL);
-  const gameDir = path.join(app.getPath('userData'), 'Luna Visuals Client', '.minecraft');
-  if (versionId === LUNA_PROFILE_ID) versionId = await prepareLunaVisuals(gameDir, sender);
+  const gameDir = path.join(app.getPath('userData'), 'Angel Visuals Client', '.minecraft');
+  if (versionId === ANGEL_PROFILE_ID) versionId = await prepareAngelVisuals(gameDir, sender);
   let profile = null;
   if (typeof versionId === 'string' && /^(?!\.{1,2}$)[A-Za-z0-9][A-Za-z0-9._+-]{0,99}$/.test(versionId)) {
     try {
@@ -374,7 +374,7 @@ async function launchMinecraft({ app, sender, versionId, account }) {
         await download(artifact.url, file, artifact.sha1);
       } catch (error) {
         if (library.name?.startsWith('net.fabricmc.fabric-api:fabric-api:')) {
-          throw new Error(`Не удалось загрузить Fabric API для Luna Visuals. Проверь подключение к интернету: ${error.message}`);
+          throw new Error(`Не удалось загрузить Fabric API для Angel Visuals. Проверь подключение к интернету: ${error.message}`);
         }
         throw error;
       }
@@ -460,7 +460,7 @@ async function launchMinecraft({ app, sender, versionId, account }) {
     user_type: 'legacy',
     version_type: meta.type || 'release',
     natives_directory: nativesDir,
-    launcher_name: 'Luna Visuals Client',
+    launcher_name: 'Angel Visuals Client',
     launcher_version: '0.1.0',
     classpath: classpath.join(path.delimiter),
     classpath_separator: path.delimiter,

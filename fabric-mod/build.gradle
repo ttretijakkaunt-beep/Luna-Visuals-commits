@@ -12,7 +12,7 @@ version = project.mod_version
 group = project.group
 
 base {
-    archivesName = 'luna-visuals-fabric'
+    archivesName = 'angel-visuals-fabric'
 }
 
 repositories {
@@ -31,9 +31,9 @@ configurations { embed }
 
 loom {
     splitEnvironmentSourceSets()
-    accessWidenerPath = file('src/main/resources/luna_visuals.accesswidener')
+    accessWidenerPath = file('src/main/resources/angel_visuals.accesswidener')
     mods {
-        'luna_visuals' {
+        'angel_visuals' {
             sourceSet sourceSets.main
             sourceSet sourceSets.client
         }
@@ -95,7 +95,7 @@ tasks.named('jar') {
 tasks.register('obfuscateRemappedJar', proguard.gradle.ProGuardTask) {
     dependsOn tasks.named('remapJar')
     injars(tasks.named('remapJar').get().archiveFile.get().asFile)
-    outjars(layout.buildDirectory.file("obfuscated-libs/luna-visuals-fabric-${project.version}.jar").get().asFile)
+    outjars(layout.buildDirectory.file("obfuscated-libs/angel-visuals-fabric-${project.version}.jar").get().asFile)
     configuration(file('proguard-rules.pro'))
 }
 

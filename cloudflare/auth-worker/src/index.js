@@ -38,7 +38,7 @@ async function verifyToken(token, secret) {
 function randomKey() {
   const bytes = crypto.getRandomValues(new Uint8Array(20));
   const raw = [...bytes].map(value => value.toString(16).padStart(2, '0')).join('').toUpperCase();
-  return `LUNA-${raw.match(/.{1,5}/g).join('-')}`;
+  return `ANGEL-${raw.match(/.{1,5}/g).join('-')}`;
 }
 
 async function rateLimit(request, env) {
@@ -69,7 +69,7 @@ async function activate(request, env) {
   const key = typeof body.key === 'string' ? body.key.trim().toUpperCase() : '';
   const deviceId = typeof body.deviceId === 'string' ? body.deviceId : '';
   const requestedName = typeof body.profileName === 'string' ? body.profileName.trim() : '';
-  if (!/^LUNA-(?:[A-F0-9]{5}-){7}[A-F0-9]{5}$/.test(key)) return json({ error: 'invalid_key', message: 'Проверьте формат ключа.' }, 400);
+  if (!/^(?:ANGEL|ANGEL)-(?:[A-F0-9]{5}-){7}[A-F0-9]{5}$/.test(key)) return json({ error: 'invalid_key', message: 'Проверьте формат ключа.' }, 400);
   if (!/^[a-f0-9-]{36}$/i.test(deviceId)) return json({ error: 'invalid_device' }, 400);
   if (!profilePattern.test(requestedName)) return json({ error: 'invalid_profile', message: 'Ник: 3–16 латинских букв, цифр или _.' }, 400);
 
@@ -160,7 +160,7 @@ export default {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET,POST,OPTIONS', 'access-control-allow-headers': 'content-type,authorization' } });
     try {
       let response;
-      if (url.pathname === '/v1/health' && request.method === 'GET') response = json({ ok: true, service: 'Luna Visuals licensing' });
+      if (url.pathname === '/v1/health' && request.method === 'GET') response = json({ ok: true, service: 'Angel Visuals licensing' });
       else if (url.pathname === '/v1/activate' && request.method === 'POST') response = await activate(request, env);
       else if (url.pathname === '/v1/verify' && request.method === 'POST') response = await verify(request, env);
       else if (url.pathname.startsWith('/v1/admin/')) response = await admin(request, env, url.pathname);
@@ -170,7 +170,7 @@ export default {
       headers.set('vary', 'Origin');
       return new Response(response.body, { status: response.status, headers });
     } catch (error) {
-      console.error('Luna auth request failed', error);
+      console.error('Angel auth request failed', error);
       return json({ error: 'internal_error', message: 'Ошибка сервера лицензий.' }, 500);
     }
   }

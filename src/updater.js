@@ -15,7 +15,7 @@ function setupUpdater(app, getWindow) {
   }));
   autoUpdater.on('update-downloaded', info => send('ready', { version: info.version }));
   autoUpdater.on('error', error => {
-    console.error('Luna updater error:', error);
+    console.error('Angel updater error:', error);
     send('error', { message: error.message || 'Не удалось проверить обновления.' });
   });
 
