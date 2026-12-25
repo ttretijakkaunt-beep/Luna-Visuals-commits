@@ -103,6 +103,8 @@ jobs:
           name: angel-visuals-installer-${{ github.sha }}
           path: |
             release/Angel-Visuals-Client-Setup-*.exe
+            release/latest.yml
+            release/*.blockmap
             fabric-mod/build/obfuscated-libs/angel-visuals-fabric-*.jar
             build-assets/fabric-api.jar
           if-no-files-found: error
