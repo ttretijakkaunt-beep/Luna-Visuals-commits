@@ -55,6 +55,9 @@ jobs:
               $details = $diagnostic.Line.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
               Write-Output "::error title=Fabric compiler diagnostic::$details"
             }
+            $tail = ($buildOutput | Select-Object -Last 70) -join "`n"
+            $tail = $tail.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+            Write-Output "::error title=Fabric build log tail::$tail"
             exit $buildExitCode
           }
 
