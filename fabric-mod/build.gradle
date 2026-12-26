@@ -105,6 +105,9 @@ tasks.register('obfuscateRemappedJar', proguard.gradle.ProGuardTask) {
     }.files.each { jmod ->
         libraryjars(jmod)
     }
+    // Include the game and mod APIs so stack-map frames retain precise types
+    // for intermediary Minecraft references in the remapped input JAR.
+    libraryjars(configurations.compileClasspath)
     configuration(file('proguard-rules.pro'))
 }
 
