@@ -92,25 +92,28 @@ tasks.named('jar') {
     }
 }
 
-tasks.register('obfuscateRemappedJar', proguard.gradle.ProGuardTask) {
-    dependsOn tasks.named('remapJar')
-    injars(tasks.named('remapJar').get().archiveFile.get().asFile)
-    outjars(layout.buildDirectory.file("obfuscated-libs/angel-visuals-fabric-${project.version}.jar").get().asFile)
-    // ProGuard needs the JDK type hierarchy when rebuilding stack-map frames.
-    // Without java.base, caught Throwable values can be emitted as Object,
-    // producing VerifyError on current Java runtimes.
+def obfuscatedNamedJar = layout.buildDirectory.file("obfuscated-named/angel-visuals-fabric-${project.version}.jar")
+
+tasks.register('obfuscateNamedJar', proguard.gradle.ProGuardTask) {
+    dependsOn tasks.named('jar')
+    injars(tasks.named('jar').get().archiveFile.get().asFile)
+    outjars(obfuscatedNamedJar.get().asFile)
+    // Obfuscate while Minecraft types still use Yarn names so ProGuard can
+    // analyze precise game hierarchies before Loom maps the final jar.
     def targetJdkHome = System.getenv('JAVA_HOME_21_X64') ?: System.getProperty('java.home')
     fileTree("${targetJdkHome}/jmods") {
         include '*.jmod'
-    }.files.each { jmod ->
-        libraryjars(jmod)
-    }
-    // Include the game and mod APIs so stack-map frames retain precise types
-    // for intermediary Minecraft references in the remapped input JAR.
+    }.files.each { jmod -> libraryjars(jmod) }
     libraryjars(configurations.compileClasspath)
     configuration(file('proguard-rules.pro'))
 }
 
+tasks.named('remapJar') {
+    dependsOn tasks.named('obfuscateNamedJar')
+    inputFile.set(obfuscatedNamedJar)
+    destinationDirectory.set(layout.buildDirectory.dir('obfuscated-libs'))
+}
+
 tasks.named('build') {
-    dependsOn tasks.named('obfuscateRemappedJar')
+    dependsOn tasks.named('remapJar')
 }
