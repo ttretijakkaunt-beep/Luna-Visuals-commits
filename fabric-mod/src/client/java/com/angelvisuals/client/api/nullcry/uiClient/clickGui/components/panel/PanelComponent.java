@@ -70,7 +70,7 @@ public class PanelComponent extends Component {
     private static final float PADDING_TOP = 1f;
     private static final float PADDING_SIDE = 2.5f;
     private static final float ROW_GAP = 2.5f;
-    private static final float BASE_MODULE_WIDTH = 240f;
+    private static final float BASE_MODULE_WIDTH = 270f;
     private final Animation descriptionAnimation = new SineOutAnimation().setMs(220).setValue(1f);
     public static String hoveredDescription = null;
 
@@ -91,6 +91,8 @@ public class PanelComponent extends Component {
             this.animationScroll = 0f;
         }
     }
+
+    public List<ModuleComponent> getModuleComponents() { return componentsList; }
 
     public float preferredHeight(float maxHeight) {
         if (collapsed) return Math.min(maxHeight, COLLAPSED_HEADER_HEIGHT);

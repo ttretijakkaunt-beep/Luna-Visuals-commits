@@ -41,6 +41,7 @@ public class ModuleComponent extends Component {
     List<SettingComponent> components = new ArrayList<>();
     @NonFinal
     private float globalAlpha = 1f;
+    @NonFinal private boolean externalSettingsMode = false;
 
     @NonFinal
     private float bindVisibility = 0f;
@@ -62,6 +63,8 @@ public class ModuleComponent extends Component {
     private float nameClipX = 0f;
     @NonFinal
     private float nameClipWidth = 0f;
+
+    public void setExternalSettingsMode(boolean enabled) { this.externalSettingsMode = enabled; }
 
     public void setGlobalAlpha(float alpha) {
         this.globalAlpha = MathHelper.clamp(alpha, 0f, 1f);
@@ -330,7 +333,7 @@ public class ModuleComponent extends Component {
         }
 
         // Settings content area
-        if (settingsVisibility > 0.01f) {
+        if (!externalSettingsMode && settingsVisibility > 0.01f) {
             float settingsAlpha = globalAlpha * settingsVisibility;
 
             // Divider line under header
@@ -377,7 +380,7 @@ public class ModuleComponent extends Component {
     public float getFullHeight() {
         float baseHeight = 22f;
 
-        if (settingsOpened || settingsVisibility > 0.01f) {
+        if (!externalSettingsMode && (settingsOpened || settingsVisibility > 0.01f)) {
             baseHeight += getSettingsHeight() * settingsVisibility;
         }
 

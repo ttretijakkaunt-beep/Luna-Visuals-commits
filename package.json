@@ -1,10 +1,10 @@
 {
   "name": "angel-visuals-client",
-  "version": "0.1.35",
+  "version": "0.1.36",
   "private": true,
   "description": "Angel Visuals Client launcher prototype",
   "author": "Angel Visuals",
-  "fabricModVersion": "0.1.33",
+  "fabricModVersion": "0.1.34",
   "fabricApiVersion": "0.141.7+1.21.11",
   "main": "src/main.js",
   "scripts": {

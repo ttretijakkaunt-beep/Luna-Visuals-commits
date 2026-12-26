@@ -61,8 +61,8 @@ public class ClickGuiScreen extends Screen implements ClientApi {
     @Getter @Setter private static boolean openedFromTitle = false;
 
     // Main panels area (center)
-    final float panelsWidth = 650f;
-    final float panelsHeight = 550f / 2;
+    final float panelsWidth = 780f;
+    final float panelsHeight = 390f;
 
     // Side panel sizes
     final float themeEditorWidth = 130f;
