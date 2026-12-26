@@ -1,23 +1,29 @@
 const fs = require('node:fs');
-const path = require('node:path');
 const AdmZip = require('adm-zip');
 
 const jarPath = process.argv[2];
-if (!jarPath || !fs.existsSync(jarPath)) throw new Error('Pass the obfuscated Fabric JAR path.');
-const entries = new Set(new AdmZip(jarPath).getEntries().map(entry => entry.entryName));
-const metadata = JSON.parse(new AdmZip(jarPath).readAsText('fabric.mod.json'));
+const allowUnobfuscated = process.argv.includes('--allow-unobfuscated');
+if (!jarPath || !fs.existsSync(jarPath)) throw new Error('Pass the Fabric JAR path.');
+const archive = new AdmZip(jarPath);
+const entries = new Set(archive.getEntries().map(entry => entry.entryName));
+const metadata = JSON.parse(archive.readAsText('fabric.mod.json'));
 const entrypoint = metadata.entrypoints?.main?.[0];
 if (!entrypoint || !entries.has(`${entrypoint.replaceAll('.', '/')}.class`)) {
-  throw new Error('Fabric entrypoint is missing after obfuscation.');
+  throw new Error('Fabric entrypoint is missing from the packaged artifact.');
 }
 
 const mixinConfigName = metadata.mixins?.[0];
 if (!mixinConfigName) throw new Error('Mixin config declaration is missing.');
-const mixins = JSON.parse(new AdmZip(jarPath).readAsText(mixinConfigName));
+const mixins = JSON.parse(archive.readAsText(mixinConfigName));
 const mixinClasses = [...(mixins.mixins || []), ...(mixins.client || [])];
 for (const name of mixinClasses) {
   const className = `${mixins.package.replaceAll('.', '/')}/${name.replaceAll('.', '/')}.class`;
   if (!entries.has(className)) throw new Error(`Mixin loader contract missing: ${className}`);
+}
+
+if (allowUnobfuscated) {
+  console.log(`Fabric artifact verified without obfuscation: entrypoint and ${mixinClasses.length} Mixin contracts are present.`);
+  process.exit(0);
 }
 
 const leakedImplementationNames = [
